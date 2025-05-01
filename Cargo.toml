@@ -20,3 +20,4 @@ winit = {version = "0.30.5"}
 config = "0.14.1"
 log = "0.4.22"
 simple_logger = "5.0.0"
+fast-xml = "0.23.1"

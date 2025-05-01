@@ -1,7 +1,10 @@
 use std::cmp::min;
-use crate::abstraction::{Component, Renderer, Visual};
+use std::error::Error;
+use glutin::prelude::PossiblyCurrentGlContext;
+use crate::abstraction::{Component, ContextRegisterable, Renderer, Visual};
 use crate::color::Color;
-use crate::data::{Orientation, Size};
+use crate::data::{Length, Orientation, ScaleScope, Size};
+use crate::sxml::parser::SlateContext;
 use crate::visuals;
 
 pub struct ScrollBar {
@@ -10,7 +13,7 @@ pub struct ScrollBar {
     pub mode: Orientation,
     /// The thickness of the scroll bar.
     // #[property]
-    pub thickness: f32,
+    pub thickness: Length<f32>,
     /// The minimum value of the scroll bar
     // #[property]
     pub min_value: f32,
@@ -29,8 +32,36 @@ pub struct ScrollBar {
     bar_length: f32,
     bar_offset: f32,
 }
+impl ContextRegisterable for ScrollBar {
+    fn register(context: &mut SlateContext) {
+        context.register_component::<ScrollBar>("http://slate-ui.dev/schema", "ScrollBar");
+    }
+}
 impl Component for ScrollBar {
-    fn measure(&self, available: Size<f32>) -> Size<f32> {
+    fn create_new_boxed() -> Box<dyn Component>
+    where
+        Self: Sized
+    {
+        todo!()
+    }
+
+    fn can_set_text(&self) -> bool {
+        todo!()
+    }
+
+    fn set_text(&mut self, text: String) -> Result<(), Box<dyn Error>> {
+        todo!()
+    }
+
+    fn can_add_child(&self) -> bool {
+        todo!()
+    }
+
+    fn add_child(&mut self, child: Box<dyn Component>) -> Result<(), Box<dyn Error>> {
+        todo!()
+    }
+
+    fn measure(&self, available: Size<f32>, scale: ScaleScope) -> Size<f32> {
         match self.mode {
             Orientation::Horizontal => {
                 Size::<f32> {
@@ -47,69 +78,103 @@ impl Component for ScrollBar {
         }
     }
 
-    fn arrange(&mut self, given: Size<f32>) -> Size<f32> {
+    fn arrange(&mut self, given: Size<f32>, scale: ScaleScope) -> Size<f32> {
         let p_value = (self.value - self.min_value) / (self.max_value - self.min_value);
         let p_bar = f32::min(self.bar_value / (self.max_value - self.min_value), 1.0);
         self.size = match self.mode {
             Orientation::Horizontal => {
-                self.render_thickness = f32::min(self.thickness, given.height);
-                let bar_total = given.width - self.render_thickness - self.render_thickness;
+                self.render_thickness = f32::min(scale.to_pixels_horizontal(self.thickness), scale.to_pixels_horizontal(given.height));
+                let width: f32 = scale.to_pixels_horizontal(given.width);
+                let bar_total: f32 = width - self.render_thickness - self.render_thickness;
                 self.bar_length = bar_total * p_bar;
                 self.bar_offset = (bar_total - self.bar_length) * p_value;
                 Size::<f32> {
-                    height: self.render_thickness,
+                    height: Length::Pixels(self.render_thickness),
                     width: given.width,
                 }
             }
             Orientation::Vertical => {
-                self.render_thickness = f32::min(self.thickness, given.width);
-                let bar_total = given.height - self.render_thickness - self.render_thickness;
+                self.render_thickness = f32::min(scale.to_pixels_vertical(self.thickness), scale.to_pixels_vertical(given.width));
+                let height: f32 = scale.to_pixels_vertical(given.height);
+                let bar_total: f32 = height - self.render_thickness - self.render_thickness;
                 self.bar_length = bar_total * p_bar;
                 self.bar_offset = (bar_total - (self.bar_length)) * p_value;
                 Size::<f32> {
                     height: given.height,
-                    width: self.render_thickness,
+                    width: Length::Pixels(self.render_thickness),
                 }
             }
         };
         self.size
     }
 
-    fn render(&self, renderer: &mut dyn Renderer)
+    fn render(&self, renderer: &mut dyn Renderer, scale: ScaleScope)
     {
         let thickness = self.render_thickness;
         let bar_length = self.bar_length;
         let bar_offset = self.bar_offset;
         match self.mode {
             Orientation::Horizontal => {
-                let length = self.size.width;
+                let length: f32 = scale.to_pixels_horizontal(self.size.width);
 
                 // Thumb Left
-                visuals::Rectangle { y: 0f32, x: 0f32, height: thickness, width: thickness, fill: Color::GRAY }.draw(renderer);
+                let y = Length::Pixels(0f32);
+                let x = Length::Pixels(0f32);
+                let height = Length::Pixels(thickness);
+                let width = Length::Pixels(thickness);
+                visuals::Rectangle { y, x, width, height, fill: Color::GRAY }.draw(renderer, scale);
 
                 // Thumb Right
-                &visuals::Rectangle { y: 0f32, x: length - thickness, height: thickness, width: thickness, fill: Color::GRAY }.draw(renderer);
+                let y = Length::Pixels(0f32);
+                let x = Length::Pixels(length - thickness);
+                let height = Length::Pixels(thickness);
+                let width = Length::Pixels(thickness);
+                visuals::Rectangle { y, x, width, height, fill: Color::GRAY }.draw(renderer, scale);
 
                 // Scroll Area
-                &visuals::Rectangle { y: 0f32, x: thickness, height: thickness, width: length - thickness - thickness, fill: Color::LIGHT_GRAY }.draw(renderer);
+                let y = Length::Pixels(0f32);
+                let x = Length::Pixels(thickness);
+                let height = Length::Pixels(thickness);
+                let width = Length::Pixels(length - thickness - thickness);
+                visuals::Rectangle { y, x, width, height, fill: Color::LIGHT_GRAY }.draw(renderer, scale);
 
                 // Scroll Bar
-                &visuals::Rectangle { y: 0f32, x: bar_offset + thickness, height: thickness, width: bar_length, fill: Color::DARK_GRAY }.draw(renderer);
+                let y = Length::Pixels(0f32);
+                let x = Length::Pixels(bar_offset + thickness);
+                let height = Length::Pixels(thickness);
+                let width = Length::Pixels(bar_length);
+                visuals::Rectangle { y, x, width, height, fill: Color::DARK_GRAY }.draw(renderer, scale);
             }
             Orientation::Vertical => {
-                let length = self.size.height;
+                let length: f32 = scale.to_pixels_vertical(self.size.height);
 
                 // Thumb Top
-                &visuals::Rectangle { x: 0f32, y: 0f32, width: thickness, height: thickness, fill: Color::AQUA }.draw(renderer);
+                let x = Length::Pixels(0f32);
+                let y = Length::Pixels(0f32);
+                let width = Length::Pixels(thickness);
+                let height = Length::Pixels(thickness);
+                visuals::Rectangle { y, x, width, height, fill: Color::AQUA }.draw(renderer, scale);
 
                 // Thumb Bottom
-                &visuals::Rectangle { x: 0f32, y: length - thickness, width: thickness, height: thickness, fill: Color::BEIGE }.draw(renderer);
+                let x = Length::Pixels(0f32);
+                let y = Length::Pixels(length - thickness);
+                let width = Length::Pixels(thickness);
+                let height = Length::Pixels(thickness);
+                visuals::Rectangle { y, x, width, height, fill: Color::BEIGE }.draw(renderer, scale);
 
                 // Scroll Area
-                &visuals::Rectangle { x: 0f32, y: thickness, width: thickness, height: length - thickness - thickness, fill: Color::GRAY }.draw(renderer);
+                let x = Length::Pixels(0f32);
+                let y = Length::Pixels(thickness);
+                let width = Length::Pixels(thickness);
+                let height = Length::Pixels(length - thickness - thickness);
+                visuals::Rectangle { y, x, width, height, fill: Color::GRAY }.draw(renderer, scale);
 
                 // Scroll Bar
-                &visuals::Rectangle { x: 0f32, y: bar_offset, width: thickness, height: bar_length, fill: Color::GOLD }.draw(renderer);
+                let x = Length::Pixels(0f32);
+                let y = Length::Pixels(bar_offset);
+                let width = Length::Pixels(thickness);
+                let height = Length::Pixels(bar_length);
+                visuals::Rectangle { y, x, width, height, fill: Color::GOLD }.draw(renderer, scale);
             }
         }
     }
@@ -123,9 +188,9 @@ impl ScrollBar {
             max_value: 0f32,
             value: 0f32,
             bar_length: 0f32,
-            size: Size { width: 0f32, height: 0f32 },
+            size: Size::<f32>::default(),
             mode: Orientation::Horizontal,
-            thickness: 0f32,
+            thickness: Length::Pixels(0f32),
             render_thickness: 0f32,
             min_value: 0f32,
         }

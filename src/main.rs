@@ -2,6 +2,7 @@ use crate::abstraction::{Component, RenderSurface, Renderer};
 use crate::application::{AppBuilder, AppErrors};
 use crate::data::Size;
 use crate::renderers::SkiaRenderer;
+use log::error;
 
 mod abstraction;
 mod application;
@@ -9,11 +10,12 @@ mod color;
 mod components;
 mod data;
 mod renderers;
+mod sxml;
 mod visuals;
 mod window;
+mod samples;
 
 fn main() {
-
     simple_logger::SimpleLogger::new()
         .with_colors(true)
         .with_local_timestamps()
@@ -21,10 +23,27 @@ fn main() {
         .expect("Failed to initialize logger.");
 
     // ToDo: Add Post-Init for testing etc.
-    let result = AppBuilder::new().run(|event_loop| {
-        SkiaRenderer::create(event_loop).map(|renderer| renderer as Box<dyn RenderSurface>)
-    }).expect("UI application error");
-
+    let result = AppBuilder::new()
+        .register::<components::ScrollBar>()
+        .on_init(Box::new(|app, event_loop| {
+            match app.create_window(event_loop) {
+                Ok(app_window_id) => {
+                    app.set_window_content::<samples::MyWindow::MyWindow>(app_window_id);
+                }
+                Err(e) => {
+                    error!(
+                        "{:?}, failed to create initial window; exiting event loop",
+                        e
+                    );
+                    app.set_last_error(Box::new(e));
+                    event_loop.exit();
+                }
+            }
+        }))
+        .run(|event_loop| {
+            SkiaRenderer::create(event_loop).map(|renderer| renderer as Box<dyn RenderSurface>)
+        })
+        .expect("UI application error");
 
     /*
     const width: f32 = 100f32;

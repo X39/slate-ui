@@ -1,35 +1,11 @@
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Orientation {
-    /// # Description
-    /// Something is oriented horizontally
-    ///
-    /// # Example
-    /// ```
-    /// --------
-    /// ```
-    Horizontal,
+mod size;
+mod orientation;
+mod rectangle;
+mod length;
+mod scale_scope;
 
-    /// # Description
-    /// Something is oriented vertically
-    ///
-    /// # Example
-    /// ```
-    /// |
-    /// |
-    /// |
-    /// |
-    /// ```
-    Vertical,
-}
-#[derive(Clone, Copy, Debug)]
-pub struct Rectangle<T> {
-    pub x: T,
-    pub y: T,
-    pub width: T,
-    pub height: T,
-}
-#[derive(Clone, Copy, Debug)]
-pub struct Size<T> {
-    pub width: T,
-    pub height: T,
-}
+pub use size::*;
+pub use orientation::*;
+pub use rectangle::*;
+pub use length::*;
+pub use scale_scope::*;

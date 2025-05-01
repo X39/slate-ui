@@ -1,5 +1,7 @@
 use crate::abstraction::{RenderSurface, Renderer};
 use crate::color::Color;
+use crate::data::Orientation::{Horizontal, Vertical};
+use crate::data::{Length, ScaleScope};
 use glutin::config::{ConfigTemplateBuilder, GlConfig};
 use glutin::context::{
     ContextApi, ContextAttributesBuilder, NotCurrentGlContext, PossiblyCurrentContext,
@@ -7,6 +9,7 @@ use glutin::context::{
 use glutin::display::{GetGlDisplay, GlDisplay};
 use glutin::surface::{GlSurface, SurfaceAttributesBuilder, WindowSurface};
 use skia_safe as sb;
+use skia_safe::colors::WHITE;
 use skia_safe::gpu::ganesh::gl::backend_render_targets;
 use skia_safe::gpu::gl::FramebufferInfo;
 use skia_safe::gpu::SurfaceOrigin;
@@ -16,7 +19,6 @@ use std::error::Error;
 use std::ffi::CString;
 use std::fmt::{Display, Formatter};
 use std::num::NonZeroU32;
-use skia_safe::colors::WHITE;
 use winit::dpi::{LogicalSize, Size};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::raw_window_handle::HasRawWindowHandle;
@@ -64,7 +66,20 @@ pub struct SkiaRenderer {
 }
 
 impl Renderer for SkiaRenderer {
-    fn draw_rectangle(&mut self, x: f32, y: f32, width: f32, height: f32, fill: Color) {
+    fn draw_rectangle(
+        &mut self,
+        scale: ScaleScope,
+        x: Length<f32>,
+        y: Length<f32>,
+        width: Length<f32>,
+        height: Length<f32>,
+        fill: Color,
+    ) {
+        let x: f32 = scale.to_pixels(x, Horizontal);
+        let y: f32 = scale.to_pixels(y, Vertical);
+        let width: f32 = scale.to_pixels(width, Horizontal);
+        let height: f32 = scale.to_pixels(height, Vertical);
+
         let rect = sb::Rect::new(x, y, width + x, height + y);
         let color = sb::Color4f::new(
             fill.red() as f32 / 255f32,
@@ -75,7 +90,9 @@ impl Renderer for SkiaRenderer {
         let paint = sb::Paint::new(&color, None);
         self.canvas().draw_rect(&rect, &paint);
     }
-    fn translate(&mut self, x: f32, y: f32) {
+    fn translate(&mut self, scale: ScaleScope, x: Length<f32>, y: Length<f32>) {
+        let x = scale.to_pixels(x, Horizontal);
+        let y = scale.to_pixels(y, Vertical);
         let rect = sb::Vector::new(x, y);
         self.canvas().translate(rect);
     }

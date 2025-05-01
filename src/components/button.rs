@@ -1,11 +1,11 @@
 use crate::abstraction::{Component, Visual};
 use crate::data::Size;
 
-pub struct button {
+pub struct Button {
     
 }
 
-impl Component for button {
+impl Component for Button {
     fn measure(&self, available: Size<f32>) -> Size<f32> {
         todo!()
     }

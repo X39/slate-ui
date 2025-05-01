@@ -1,15 +1,14 @@
+use crate::color::Color;
+use crate::data::{Length, ScaleScope, Size, Scalable};
 use std::error::Error;
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::WindowId;
-use crate::color::Color;
-use crate::data::Size;
+use crate::sxml::parser::SlateContext;
 
-pub trait RenderSurface : Renderer {
-    fn create(
-        event_loop: &ActiveEventLoop,
-    ) -> Result<Box<Self>, Box<dyn Error>>
-    where Self: Sized;
-
+pub trait RenderSurface: Renderer {
+    fn create(event_loop: &ActiveEventLoop) -> Result<Box<Self>, Box<dyn Error>>
+    where
+        Self: Sized;
 
     fn window_id(&self) -> WindowId;
     fn start_rendering(&mut self);
@@ -18,14 +17,56 @@ pub trait RenderSurface : Renderer {
 }
 
 pub trait Renderer {
-    fn draw_rectangle(&mut self, x: f32, y: f32, width: f32, height: f32, fill: Color);
-    fn translate(&mut self, x: f32, y: f32);
+    // fn draw_rectangle<TX, TY, TWidth, THeight>(
+    //     &mut self,
+    //     scale: ScaleScope,
+    //     x: TX,
+    //     y: TY,
+    //     width: TWidth,
+    //     height: THeight,
+    //     fill: Color,
+    // ) where
+    //     TX: ToPixels<f32>,
+    //     TY: ToPixels<f32>,
+    //     TWidth: ToPixels<f32>,
+    //     THeight: ToPixels<f32>;
+    // fn translate<TX, TY>(&mut self, scale: ScaleScope, x: TX, y: TY)
+    // where
+    //     TX: ToPixels<f32>,
+    //     TY: ToPixels<f32>;
+
+    fn draw_rectangle(
+        &mut self,
+        scale: ScaleScope,
+        x: Length<f32>,
+        y: Length<f32>,
+        width: Length<f32>,
+        height: Length<f32>,
+        fill: Color,
+    );
+    fn translate(&mut self, scale: ScaleScope, x: Length<f32>, y: Length<f32>);
 }
+
 pub trait Visual {
-    fn draw(&self, renderer: &mut dyn Renderer);
+    fn draw(&self, renderer: &mut dyn Renderer, scale_scope: ScaleScope);
+}
+
+pub trait ContextRegisterable {
+    fn register(context: &mut SlateContext);
 }
 
 pub trait Component {
+
+    fn create_new_boxed() -> Box<dyn Component>
+    where
+        Self: Sized;
+
+    fn can_set_text(&self) -> bool;
+    fn set_text(&mut self, text: String) -> Result<(), Box<dyn Error>>;
+    
+    fn can_add_child(&self) -> bool;
+    fn add_child(&mut self, child: Box<dyn Component>) -> Result<(), Box<dyn Error>>;
+
     /// # Description
     /// Measures the size in layout required to render this.
     ///
@@ -54,7 +95,7 @@ pub trait Component {
     ///
     /// # Note to implementors
     /// Make sure to always call every *measure* of every child!
-    fn measure(&self, available: Size<f32>) -> Size<f32>;
+    fn measure(&self, available: Size<f32>, scale: ScaleScope) -> Size<f32>;
 
     /// # Description
     /// Positions child elements and determines a final size for this element.
@@ -75,7 +116,7 @@ pub trait Component {
     ///
     /// # Note to implementors
     /// Make sure to always call every *arrange* of every child!
-    fn arrange(&mut self, given: Size<f32>) -> Size<f32>;
+    fn arrange(&mut self, given: Size<f32>, scale: ScaleScope) -> Size<f32>;
 
     /// # Description
     /// Handles the rendering of the components visuals.
@@ -92,9 +133,5 @@ pub trait Component {
     /// # Note to implementors
     /// With this must be fast, i, the doc author, do mean that this must be fast.
     /// This is the "rendering loop".
-    fn render(&self, renderer: &mut dyn Renderer);
-}
-
-pub trait ContainerComponent : Component {
-    fn add_child(&mut self, child: Box<dyn Component>);
+    fn render(&self, renderer: &mut dyn Renderer, scale: ScaleScope);
 }

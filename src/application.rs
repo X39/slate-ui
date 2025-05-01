@@ -1,9 +1,11 @@
-use crate::abstraction::{RenderSurface, Renderer};
+use crate::abstraction::{Component, ContextRegisterable, RenderSurface, Renderer};
 use crate::renderers::SkiaRenderer;
+use crate::sxml::parser::SlateContext;
 use crate::window::AppWindow;
 use log::{error, info, log, warn};
 use std::error::Error;
 use std::fmt::{Display, Formatter};
+use std::time::Instant;
 use winit::application::ApplicationHandler;
 use winit::error::{EventLoopError, OsError};
 use winit::event::{DeviceEvent, DeviceId, StartCause, WindowEvent};
@@ -44,32 +46,107 @@ impl Error for AppErrors {}
 #[derive(Debug)]
 pub enum AppEvents {}
 
-pub struct AppBuilder {}
+#[derive(Default)]
+struct AppCallbacks {
+    resume_time_reached: Option<Box<dyn Fn(&mut App, &ActiveEventLoop, Instant, Instant)>>,
+    wait_cancelled: Option<Box<dyn Fn(&mut App, &ActiveEventLoop, Instant, Option<Instant>)>>,
+    poll: Option<Box<dyn Fn(&mut App, &ActiveEventLoop)>>,
+    init: Option<Box<dyn Fn(&mut App, &ActiveEventLoop)>>,
+}
+pub struct AppBuilder {
+    callbacks: Option<AppCallbacks>,
+    context: Option<SlateContext>,
+}
 
 type EventLoopAttributes = AppEvents;
 
 impl AppBuilder {
+    pub fn register<T>(mut self) -> AppBuilder
+    where
+        T: ContextRegisterable + Sized,
+    {
+        let mut context = self.context.take().unwrap();
+        T::register(&mut context);
+        self.context = Some(context);
+        self
+    }
+
     pub fn new() -> Self {
-        AppBuilder {}
+        AppBuilder {
+            callbacks: Some(AppCallbacks::default()),
+            context: Some(SlateContext::new()),
+        }
     }
     pub fn run<
         F: Fn(&ActiveEventLoop) -> Result<Box<dyn RenderSurface>, Box<dyn Error>> + 'static,
     >(
-        &self,
+        &mut self,
         f: F,
-    ) -> Result<App, AppErrors> {
+    ) -> Result<App, Box<dyn Error>> {
         let event_loop = match EventLoop::<EventLoopAttributes>::with_user_event().build() {
             Ok(d) => d,
-            Err(e) => return Err(AppErrors::WinitEventLoopError(e)),
+            Err(e) => return Err(Box::new(AppErrors::WinitEventLoopError(e))),
         };
         let mut app = App::new(f);
+        app.callbacks = self.callbacks.take().unwrap_or(AppCallbacks::default());
+        app.context = self.context.take().unwrap();
         match event_loop.run_app(&mut app) {
             Ok(_) => match app.last_error {
                 None => Ok(app),
                 Some(e) => Err(e),
             },
-            Err(e) => Err(AppErrors::WinitEventLoopError(e)),
+            Err(e) => Err(Box::new(AppErrors::WinitEventLoopError(e))),
         }
+    }
+
+    /// # From the docs
+    /// Sent if the time specified by [`ControlFlow::WaitUntil`] has been reached. Contains the
+    /// moment the timeout was requested and the requested resume time. The actual resume time is
+    /// guaranteed to be equal to or after the requested resume time.
+    ///
+    /// [`ControlFlow::WaitUntil`]: crate::event_loop::ControlFlow::WaitUntil
+    pub fn on_resume_time_reached(
+        mut self,
+        callback: Box<dyn Fn(&mut App, &ActiveEventLoop, Instant, Instant)>,
+    ) -> AppBuilder {
+        if let Some(callbacks) = &mut self.callbacks {
+            callbacks.resume_time_reached = Some(callback);
+        }
+        self
+    }
+
+    /// # From the docs
+    /// Sent if the OS has new events to send to the window, after a wait was requested. Contains
+    /// the moment the wait was requested and the resume time, if requested.
+    pub fn on_wait_cancelled(
+        mut self,
+        callback: Box<dyn Fn(&mut App, &ActiveEventLoop, Instant, Option<Instant>)>,
+    ) -> AppBuilder {
+        if let Some(callbacks) = &mut self.callbacks {
+            callbacks.wait_cancelled = Some(callback);
+        }
+        self
+    }
+
+    /// # From the docs
+    /// Sent if the event loop is being resumed after the loop's control flow was set to
+    /// [`ControlFlow::Poll`].
+    ///
+    /// [`ControlFlow::Poll`]: crate::event_loop::ControlFlow::Poll
+    pub fn on_poll(mut self, callback: Box<dyn Fn(&mut App, &ActiveEventLoop)>) -> AppBuilder {
+        if let Some(callbacks) = &mut self.callbacks {
+            callbacks.poll = Some(callback);
+        }
+        self
+    }
+
+    /// # From the docs
+    /// Sent once, immediately after `run` is called. Indicates that the loop was just initialized.
+    pub fn on_init(mut self, callback: Box<dyn Fn(&mut App, &ActiveEventLoop)>) -> AppBuilder {
+        if let Some(callbacks) = &mut self.callbacks {
+            callbacks.init = Some(callback);
+        }
+        self
     }
 }
 
@@ -78,8 +155,10 @@ pub struct AppWindowId {
     pub generation: usize,
 }
 pub struct App {
+    callbacks: AppCallbacks,
+    context: SlateContext,
     windows: Vec<AppWindow>,
-    last_error: Option<AppErrors>,
+    last_error: Option<Box<dyn Error>>,
     surface_factory:
         Box<dyn Fn(&ActiveEventLoop) -> Result<Box<dyn RenderSurface>, Box<dyn Error>>>,
 }
@@ -95,6 +174,8 @@ impl App {
         renderer_factory: F,
     ) -> Self {
         App {
+            context: SlateContext::default(),
+            callbacks: AppCallbacks::default(),
             windows: vec![],
             last_error: None,
             surface_factory: Box::new(renderer_factory),
@@ -178,26 +259,55 @@ impl App {
             generation: 1,
         })
     }
+
+    pub fn set_last_error(&mut self, error: Box<dyn Error>) {
+        self.last_error = Some(error);
+    }
+
+    pub fn set_window_content<T>(&mut self, app_window_id: AppWindowId) {
+        let window = &mut self.windows[app_window_id.index];
+        window.set_window_content::<T>(&mut self.context);
+    }
 }
 
 impl ApplicationHandler<EventLoopAttributes> for App {
     fn new_events(&mut self, event_loop: &ActiveEventLoop, cause: StartCause) {
         info!("Application received new events with cause {:?}", cause);
         match cause {
-            StartCause::ResumeTimeReached { .. } => {}
-            StartCause::WaitCancelled { .. } => {}
-            StartCause::Poll => {}
-            StartCause::Init => match self.create_window(event_loop) {
-                Ok(_) => {}
-                Err(e) => {
-                    error!(
-                        "{:?}, failed to create initial window; exiting event loop",
-                        e
-                    );
-                    self.last_error = Some(e);
-                    event_loop.exit();
+            StartCause::ResumeTimeReached {
+                start,
+                requested_resume,
+            } => {
+                let opt = self.callbacks.resume_time_reached.take();
+                if let Some(callback) = &opt {
+                    callback(self, event_loop, start, requested_resume);
                 }
-            },
+                self.callbacks.resume_time_reached = opt;
+            }
+            StartCause::WaitCancelled {
+                start,
+                requested_resume,
+            } => {
+                let opt = self.callbacks.wait_cancelled.take();
+                if let Some(callback) = &opt {
+                    callback(self, event_loop, start, requested_resume);
+                }
+                self.callbacks.wait_cancelled = opt;
+            }
+            StartCause::Poll => {
+                let opt = self.callbacks.poll.take();
+                if let Some(callback) = &opt {
+                    callback(self, event_loop);
+                }
+                self.callbacks.poll = opt;
+            }
+            StartCause::Init => {
+                let opt = self.callbacks.init.take();
+                if let Some(callback) = &opt {
+                    callback(self, event_loop);
+                }
+                self.callbacks.init = opt;
+            }
         }
     }
 
@@ -238,15 +348,19 @@ impl ApplicationHandler<EventLoopAttributes> for App {
             }
             AppFindWindowResult::NotFound => {
                 error!("Window event issued but no associated window found");
-                self.last_error =
-                    Some(AppErrors::WindowEventIssuedButNoAssociatedWindowCouldBeFound);
+                self.set_last_error(Box::new(
+                    AppErrors::WindowEventIssuedButNoAssociatedWindowCouldBeFound,
+                ));
                 event_loop.exit();
                 return;
             }
         };
         match event {
             WindowEvent::ActivationTokenDone { .. } => {}
-            WindowEvent::Resized(_) => {}
+            WindowEvent::Resized(resolution) => {
+                self.windows[app_window_id.index]
+                    .set_window_pixels(resolution.width as usize, resolution.height as usize);
+            }
             WindowEvent::Moved(_) => {}
             WindowEvent::CloseRequested => {
                 self.windows[app_window_id.index].render_surface = None;

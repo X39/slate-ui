@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Window xmlns="http://www.slate-ui.dev/schema"
+        xmlns:num="http://www.slate-ui.dev/num/schema"
+        xmlns:local="mycrate::MyComponent">
+    <MyComponent my_property="0"/>
+    <MyComponent my_property="{num:u8 0}"/>
+</Window>

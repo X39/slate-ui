@@ -1,17 +1,18 @@
 use crate::abstraction::{Renderer, Visual};
 use crate::color::Color;
+use crate::data::{Length, ScaleScope};
 
 // #[visual]
 pub struct Rectangle {
-    pub x: f32,
-    pub y: f32,
-    pub width: f32,
-    pub height: f32,
+    pub x: Length<f32>,
+    pub y: Length<f32>,
+    pub width: Length<f32>,
+    pub height: Length<f32>,
     pub fill: Color,
 }
 
 impl Visual for Rectangle {
-    fn draw(&self, renderer: &mut dyn Renderer) {
-        renderer.draw_rectangle(self.x, self.y, self.width, self.height, self.fill);
+    fn draw(&self, renderer: &mut dyn Renderer, scale_scope: ScaleScope) {
+        renderer.draw_rectangle(scale_scope, self.x, self.y, self.width, self.height, self.fill);
     }
 }
