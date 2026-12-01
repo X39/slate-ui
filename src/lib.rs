@@ -1,3 +1,6 @@
+#[cfg(test)]
+extern crate self as slate_ui;
+
 pub mod abstraction;
 pub mod color;
 pub mod components;

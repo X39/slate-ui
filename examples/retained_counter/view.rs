@@ -261,6 +261,18 @@ impl Component for Panel {
     }
 }
 
+#[cfg(test)]
+#[derive(Clone, Copy, Default)]
+pub(super) struct RootWork {
+    pub builds: usize,
+    pub measures: usize,
+    pub arrangements: usize,
+    pub draws: usize,
+}
+
+#[cfg(test)]
+thread_local! { pub(super) static ROOT_WORK: std::cell::Cell<RootWork> = std::cell::Cell::new(RootWork::default()); }
+
 pub(super) struct CounterRoot {
     width: f32,
     height: f32,

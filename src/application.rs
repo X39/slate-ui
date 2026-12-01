@@ -419,6 +419,10 @@ mod tests {
         fail_resize: Cell<bool>,
     }
 
+    mod work_counts {
+        include!("application/work_counts.rs");
+    }
+
     mod replacement_tests {
         include!("application/replacement_tests.rs");
     }

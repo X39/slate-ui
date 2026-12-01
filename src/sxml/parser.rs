@@ -6,6 +6,9 @@ use fast_xml::events::Event;
 use std::collections::BTreeMap;
 use std::fmt;
 
+#[cfg(test)]
+thread_local! { pub(crate) static PARSES: std::cell::Cell<usize> = const {std::cell::Cell::new(0)}; }
+
 pub const SLATE_NAMESPACE: &str = "http://slate-ui.dev/schema";
 
 #[derive(Clone, Debug)]
