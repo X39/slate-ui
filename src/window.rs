@@ -8,6 +8,7 @@ pub(crate) enum WindowState {
     Live,
     Closing,
     Vacant,
+    Suspended,
     Failed,
 }
 
@@ -361,5 +362,34 @@ mod tests {
         counts.fail_present.set(false);
         window.redraw().unwrap();
         assert_eq!(counts.present.get(), 1);
+    }
+
+    #[test]
+    fn zero_size_suspend_restore_reuses_root() {
+        let counts = Rc::new(Counts::default());
+        let surface = Box::new(FakeSurface(counts.clone()));
+        let mut window = AppWindow::new(Some(surface.window_id()), Some(surface), 1);
+        window.mount(Box::new(FakeRoot(counts.clone())));
+
+        window.resize(0, 320).unwrap();
+        window.redraw().unwrap();
+        assert_eq!(window.state, WindowState::Suspended);
+        assert_eq!(counts.resize.get(), 0);
+        assert_eq!(counts.arrange.get(), 1);
+        assert_eq!(counts.redraw_requests.get(), 1);
+        assert_eq!(counts.draw.get(), 0);
+        assert_eq!(counts.present.get(), 0);
+
+        window.resize(320, 480).unwrap();
+        assert_eq!(window.state, WindowState::Live);
+        window.redraw().unwrap();
+        assert_eq!(counts.resize.get(), 1);
+        assert_eq!(counts.resized_width.get(), 320);
+        assert_eq!(counts.resized_height.get(), 480);
+        assert_eq!(counts.arrange.get(), 2);
+        assert_eq!(counts.redraw_requests.get(), 2);
+        assert_eq!(counts.draw.get(), 1);
+        assert_eq!(counts.present.get(), 1);
+        assert_eq!(counts.drops.get(), 0);
     }
 }
