@@ -273,7 +273,28 @@ impl Component for CounterRoot {
     }
 }
 
+#[cfg(not(feature = "skia-gl"))]
 fn main() {}
+
+#[cfg(feature = "skia-gl")]
+fn main() {
+    use slate_ui::abstraction::RenderSurface;
+    use slate_ui::application::AppBuilder;
+    use slate_ui::renderers::SkiaRenderer;
+
+    let result = AppBuilder::new()
+        .on_resumed(|app, event_loop| {
+            let handle = app.create_window(event_loop)?;
+            app.mount(handle, Box::new(CounterRoot::default()))?;
+            Ok(())
+        })
+        .run(|event_loop| {
+            SkiaRenderer::create(event_loop).map(|surface| surface as Box<dyn RenderSurface>)
+        });
+    if let Err(error) = result {
+        eprintln!("Slate UI counter failed: {error}");
+    }
+}
 
 #[cfg(test)]
 mod tests {

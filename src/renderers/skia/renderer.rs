@@ -31,6 +31,8 @@ pub enum Errors {
     FailedToCreateGlSurface(Box<dyn Error>),
     FailedToCreateGlContextForSurface(Box<dyn Error>),
     FailedToCreateInterface,
+    InvalidDrawableSize,
+    FailedToWrapBackendTarget,
 }
 impl std::fmt::Display for Errors {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
@@ -48,6 +50,8 @@ impl std::fmt::Display for Errors {
                 write!(f, "Failed to create gl context for surface ({})", err)
             }
             Errors::FailedToCreateInterface => write!(f, "Failed to create interface"),
+            Errors::InvalidDrawableSize => write!(f, "Invalid drawable size"),
+            Errors::FailedToWrapBackendTarget => write!(f, "Failed to wrap backend target"),
         }
     }
 }
@@ -59,6 +63,9 @@ pub struct SkiaRenderer {
     gr_context: skia_safe::gpu::DirectContext,
     gl_context: PossiblyCurrentContext,
     window: Window,
+    framebuffer_info: FramebufferInfo,
+    num_samples: usize,
+    stencil_size: usize,
 }
 #[cfg(feature = "disable")]
 pub struct SkiaRenderer {
@@ -101,8 +108,8 @@ impl Renderer for SkiaRenderer {
 impl RenderSurface for SkiaRenderer {
     fn create(event_loop: &ActiveEventLoop) -> Result<Box<Self>, Box<dyn Error>> {
         let attributes = WindowAttributes::default()
-            .with_title("slate-ui")
-            .with_inner_size(Size::Logical(LogicalSize::<f64>::new(800f64, 600f64)));
+            .with_title("Slate UI counter")
+            .with_inner_size(Size::Logical(LogicalSize::<f64>::new(480f64, 320f64)));
         let template = ConfigTemplateBuilder::new()
             .with_alpha_size(8)
             .with_transparency(true);
@@ -240,11 +247,37 @@ impl RenderSurface for SkiaRenderer {
             gr_context,
             gl_context,
             window,
+            framebuffer_info: fb_info,
+            num_samples,
+            stencil_size,
         }))
     }
 
     fn window_id(&self) -> WindowId {
         self.window.id()
+    }
+
+    fn drawable_size(&self) -> (u32, u32) {
+        self.window.inner_size().into()
+    }
+
+    fn scale_factor(&self) -> f32 {
+        self.window.scale_factor() as f32
+    }
+
+    fn request_redraw(&self) {
+        self.window.request_redraw();
+    }
+
+    fn resize(&mut self, width: u32, height: u32) -> Result<(), Box<dyn Error>> {
+        let width_non_zero = NonZeroU32::new(width)
+            .ok_or_else(|| Box::new(Errors::InvalidDrawableSize) as Box<dyn Error>)?;
+        let height_non_zero = NonZeroU32::new(height)
+            .ok_or_else(|| Box::new(Errors::InvalidDrawableSize) as Box<dyn Error>)?;
+        self.gl_surface
+            .resize(&self.gl_context, width_non_zero, height_non_zero);
+        self.surface = self.wrap_surface(width, height)?;
+        Ok(())
     }
 
     fn start_rendering(&mut self) {
@@ -256,13 +289,40 @@ impl RenderSurface for SkiaRenderer {
         self
     }
 
-    fn finish_rendering(&mut self) {
+    fn finish_rendering(&mut self) -> Result<(), Box<dyn Error>> {
         self.gr_context.flush_and_submit();
-        self.gl_surface.swap_buffers(&self.gl_context).unwrap();
+        self.gl_surface
+            .swap_buffers(&self.gl_context)
+            .map_err(|error| Box::new(error) as Box<dyn Error>)?;
+        Ok(())
     }
 }
 
 impl SkiaRenderer {
+    #[cfg(feature = "skia-gl")]
+    fn wrap_surface(&mut self, width: u32, height: u32) -> Result<Surface, Box<dyn Error>> {
+        let width: i32 = width
+            .try_into()
+            .map_err(|_| Box::new(Errors::InvalidDrawableSize) as Box<dyn Error>)?;
+        let height: i32 = height
+            .try_into()
+            .map_err(|_| Box::new(Errors::InvalidDrawableSize) as Box<dyn Error>)?;
+        let target = backend_render_targets::make_gl(
+            (width, height),
+            self.num_samples,
+            self.stencil_size,
+            self.framebuffer_info,
+        );
+        gpu::surfaces::wrap_backend_render_target(
+            &mut self.gr_context,
+            &target,
+            SurfaceOrigin::BottomLeft,
+            ColorType::RGBA8888,
+            None,
+            None,
+        )
+        .ok_or_else(|| Box::new(Errors::FailedToWrapBackendTarget) as Box<dyn Error>)
+    }
     #[cfg(feature = "skia-gl")]
     pub fn canvas(&mut self) -> &Canvas {
         self.surface.canvas()

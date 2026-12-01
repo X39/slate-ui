@@ -26,7 +26,7 @@ pub trait RenderSurface: Renderer {
     }
     fn start_rendering(&mut self);
     fn renderer(&mut self) -> &mut dyn Renderer;
-    fn finish_rendering(&mut self);
+    fn finish_rendering(&mut self) -> Result<(), Box<dyn Error>>;
 }
 
 pub trait Renderer {

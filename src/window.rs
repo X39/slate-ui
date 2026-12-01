@@ -42,6 +42,9 @@ impl AppWindow {
     pub fn mount(&mut self, root: Box<dyn Component>) {
         self.root = Some(root);
         self.layout_root();
+        if let Some(surface) = self.render_surface.as_ref() {
+            surface.request_redraw();
+        }
     }
 
     pub fn set_pixels_per_cm(&mut self, horizontal: f32, vertical: f32) {
@@ -53,6 +56,22 @@ impl AppWindow {
         self.window_width_px = width;
         self.window_height_px = height;
         self.layout_root();
+    }
+
+    pub fn resize(&mut self, width: u32, height: u32) -> Result<(), Box<dyn std::error::Error>> {
+        self.window_width_px = width as usize;
+        self.window_height_px = height as usize;
+        if width == 0 || height == 0 {
+            return Ok(());
+        }
+        if let Some(surface) = self.render_surface.as_mut() {
+            surface.resize(width, height)?;
+        }
+        self.layout_root();
+        if let Some(surface) = self.render_surface.as_ref() {
+            surface.request_redraw();
+        }
+        Ok(())
     }
 
     pub fn set_window_content<T>(&mut self, _context: &mut SlateContext) {
@@ -94,21 +113,22 @@ impl AppWindow {
         }
     }
 
-    pub fn redraw(&mut self) {
+    pub fn redraw(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         if self.window_width_px == 0 || self.window_height_px == 0 {
-            return;
+            return Ok(());
         }
         let scale = self.scale_scope();
         let (Some(root), Some(surface)) = (self.root.as_ref(), self.render_surface.as_mut()) else {
-            return;
+            return Ok(());
         };
         surface.start_rendering();
         root.render(surface.renderer(), scale);
-        surface.finish_rendering();
+        surface.finish_rendering()?;
+        Ok(())
     }
 
     pub fn render(&mut self) {
-        self.redraw();
+        let _ = self.redraw();
     }
 }
 
@@ -194,8 +214,9 @@ mod tests {
             self
         }
 
-        fn finish_rendering(&mut self) {
+        fn finish_rendering(&mut self) -> Result<(), Box<dyn std::error::Error>> {
             self.0.present.set(self.0.present.get() + 1);
+            Ok(())
         }
     }
 
@@ -205,8 +226,8 @@ mod tests {
         let surface = Box::new(FakeSurface(counts.clone()));
         let mut window = AppWindow::new(Some(surface.window_id()), Some(surface), 1);
         window.mount(Box::new(FakeRoot(counts.clone())));
-        window.redraw();
-        window.redraw();
+        window.redraw().unwrap();
+        window.redraw().unwrap();
 
         assert_eq!(counts.redraw_requests.get(), 1);
         assert_eq!(counts.arrange.get(), 1);
