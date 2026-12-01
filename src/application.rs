@@ -162,8 +162,8 @@ impl App {
 
     pub fn close(&mut self, handle: WindowHandle) -> Result<(), AppError> {
         self.resolve_mut(handle, AppWindow::can_close)?
-            .begin_close();
-        Ok(())
+            .begin_close()
+            .map_err(AppError::Surface)
     }
 
     pub fn resize(
@@ -197,12 +197,12 @@ impl App {
             .ok_or(AppError::StaleWindowHandle)
     }
 
-    fn destroy_window(&mut self, native_id: WindowId) -> bool {
+    fn destroy_window(&mut self, native_id: WindowId) -> Result<bool, SurfaceError> {
         let Some(index) = self.find_window_index(native_id) else {
-            return self.active_window_count() == 0;
+            return Ok(self.active_window_count() == 0);
         };
-        self.windows[index].destroy();
-        self.active_window_count() == 0
+        self.windows[index].destroy()?;
+        Ok(self.active_window_count() == 0)
     }
 
     pub fn mount(
@@ -254,9 +254,9 @@ impl App {
                 self.windows[index].draw_frame()?;
             }
             WindowEvent::CloseRequested => {
-                self.windows[index].begin_close();
+                self.windows[index].begin_close()?;
             }
-            WindowEvent::Destroyed => return Ok(self.destroy_window(window_id)),
+            WindowEvent::Destroyed => return Ok(self.destroy_window(window_id)?),
             _ => {}
         }
         Ok(false)
@@ -302,6 +302,10 @@ mod tests {
     #[derive(Default)]
     struct Counts {
         draws: Cell<usize>,
+        current: Cell<Option<WindowId>>,
+        closed: Cell<Option<WindowId>>,
+        fail_start: Cell<bool>,
+        fail_close: Cell<bool>,
         redraw_requests: Cell<usize>,
         presents: Cell<usize>,
         fail_present: Cell<bool>,
@@ -323,6 +327,7 @@ mod tests {
             _height: Length<f32>,
             _fill: Color,
         ) {
+            assert_eq!(self.counts.current.get(), Some(self.id));
             self.counts.draws.set(self.counts.draws.get() + 1);
         }
 
@@ -342,7 +347,22 @@ mod tests {
             (480, 320)
         }
 
-        fn start_rendering(&mut self) {}
+        fn start_rendering(&mut self) -> Result<(), Box<dyn Error>> {
+            if self.counts.fail_start.get() {
+                return Err(std::io::Error::other("could not activate target").into());
+            }
+            self.counts.current.set(Some(self.id));
+            Ok(())
+        }
+
+        fn close(&mut self) -> Result<(), Box<dyn Error>> {
+            self.counts.closed.set(Some(self.id));
+            self.counts.current.set(None);
+            if self.counts.fail_close.get() {
+                return Err(std::io::Error::other("could not activate target for close").into());
+            }
+            Ok(())
+        }
 
         fn request_redraw(&self) {
             self.counts
@@ -362,6 +382,7 @@ mod tests {
         }
 
         fn finish_rendering(&mut self) -> Result<(), Box<dyn Error>> {
+            assert_eq!(self.counts.current.get(), Some(self.id));
             self.counts.presents.set(self.counts.presents.get() + 1);
             if self.counts.fail_present.get() {
                 return Err(std::io::Error::other("could not present target").into());
@@ -421,7 +442,7 @@ mod tests {
             }))
             .unwrap();
         app.close(original).unwrap();
-        app.destroy_window(id);
+        app.destroy_window(id).unwrap();
         let replacement = app
             .insert_surface(Box::new(FakeSurface {
                 id,
@@ -437,6 +458,84 @@ mod tests {
         assert!(app.redraw(original).is_err());
         assert_eq!(replacement_counts.draws.get(), 0);
         assert_eq!(replacement_counts.presents.get(), 0);
+    }
+
+    #[test]
+    fn alternating_frames_and_close_target_their_own_surfaces() {
+        let first = WindowId::from(1);
+        let second = WindowId::from(2);
+        let counts = Rc::new(Counts::default());
+        let mut app = test_app();
+        for id in [first, second] {
+            let handle = app
+                .insert_surface(Box::new(FakeSurface {
+                    id,
+                    counts: counts.clone(),
+                }))
+                .unwrap();
+            app.mount(handle, Box::new(FakeRoot)).unwrap();
+        }
+
+        for id in [first, second, first] {
+            app.handle_window_event(id, WindowEvent::RedrawRequested)
+                .unwrap();
+            assert_eq!(counts.current.get(), Some(id));
+        }
+        app.handle_window_event(second, WindowEvent::CloseRequested)
+            .unwrap();
+        assert_eq!(counts.closed.get(), Some(second));
+        app.handle_window_event(first, WindowEvent::RedrawRequested)
+            .unwrap();
+        assert_eq!(counts.current.get(), Some(first));
+        assert!(!app
+            .handle_window_event(second, WindowEvent::Destroyed)
+            .unwrap());
+        assert!(app
+            .handle_window_event(first, WindowEvent::Destroyed)
+            .unwrap());
+        assert_eq!(counts.closed.get(), Some(first));
+        assert_eq!(counts.presents.get(), 4);
+    }
+
+    #[test]
+    fn activation_failures_skip_drawing_and_release_the_surface_on_close() {
+        let counts = Rc::new(Counts::default());
+        let mut app = test_app();
+        let id = WindowId::dummy();
+        let handle = app
+            .insert_surface(Box::new(FakeSurface {
+                id,
+                counts: counts.clone(),
+            }))
+            .unwrap();
+        app.mount(handle, Box::new(FakeRoot)).unwrap();
+        counts.fail_start.set(true);
+        let error = app
+            .handle_window_event(id, WindowEvent::RedrawRequested)
+            .unwrap_err();
+        let error = error.downcast_ref::<SurfaceError>().unwrap();
+        assert_eq!(error.operation(), SurfaceOperation::PresentFrame);
+        assert_eq!(
+            error.source().unwrap().to_string(),
+            "could not activate target"
+        );
+        counts.fail_start.set(false);
+        app.handle_window_event(id, WindowEvent::RedrawRequested)
+            .unwrap();
+        assert_eq!(counts.draws.get(), 0);
+        assert_eq!(counts.presents.get(), 0);
+
+        counts.fail_close.set(true);
+        let AppError::Surface(error) = app.close(handle).unwrap_err() else {
+            panic!("expected surface error")
+        };
+        assert_eq!(error.operation(), SurfaceOperation::CloseSurface);
+        assert_eq!(
+            error.source().unwrap().to_string(),
+            "could not activate target for close"
+        );
+        assert!(app.windows[handle.index].render_surface.is_none());
+        assert!(app.handle_window_event(id, WindowEvent::Destroyed).unwrap());
     }
 
     #[test]
@@ -476,7 +575,7 @@ mod tests {
         app.windows[last.index].generation = usize::MAX;
         last.generation = usize::MAX;
         app.close(last).unwrap();
-        app.destroy_window(id);
+        app.destroy_window(id).unwrap();
 
         let replacement = app.insert_surface(surface()).unwrap();
         assert_ne!(replacement.index, last.index);

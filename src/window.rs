@@ -96,18 +96,28 @@ impl AppWindow {
         self.is_operable() || self.state == WindowState::Failed
     }
 
-    pub(crate) fn begin_close(&mut self) {
+    pub(crate) fn begin_close(&mut self) -> Result<(), SurfaceError> {
         if self.can_close() {
             self.state = WindowState::Closing;
-            self.render_surface = None;
+            return self.release_surface();
         }
+        Ok(())
     }
 
-    pub(crate) fn destroy(&mut self) {
+    pub(crate) fn destroy(&mut self) -> Result<(), SurfaceError> {
         self.state = WindowState::Vacant;
         self.id = None;
-        self.render_surface = None;
         self.root = None;
+        self.release_surface()
+    }
+
+    fn release_surface(&mut self) -> Result<(), SurfaceError> {
+        if let Some(mut surface) = self.render_surface.take() {
+            surface
+                .close()
+                .map_err(|error| SurfaceError::new(SurfaceOperation::CloseSurface, error))?;
+        }
+        Ok(())
     }
 
     pub fn set_pixels_per_cm(&mut self, horizontal: f32, vertical: f32) {
@@ -207,7 +217,10 @@ impl AppWindow {
         let (Some(root), Some(surface)) = (self.root.as_ref(), self.render_surface.as_mut()) else {
             return Ok(());
         };
-        surface.start_rendering();
+        if let Err(error) = surface.start_rendering() {
+            self.state = WindowState::Failed;
+            return Err(SurfaceError::new(SurfaceOperation::PresentFrame, error));
+        }
         root.render(surface.renderer(), scale);
         if let Err(error) = surface.finish_rendering() {
             self.state = WindowState::Failed;
@@ -312,7 +325,9 @@ mod tests {
             Ok(())
         }
 
-        fn start_rendering(&mut self) {}
+        fn start_rendering(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+            Ok(())
+        }
 
         fn renderer(&mut self) -> &mut dyn Renderer {
             self

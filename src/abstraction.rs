@@ -29,9 +29,13 @@ pub trait RenderSurface: Renderer {
     fn resize(&mut self, _width: u32, _height: u32) -> Result<(), Box<dyn Error>> {
         Ok(())
     }
-    fn start_rendering(&mut self);
+    fn start_rendering(&mut self) -> Result<(), Box<dyn Error>>;
     fn renderer(&mut self) -> &mut dyn Renderer;
     fn finish_rendering(&mut self) -> Result<(), Box<dyn Error>>;
+    /// Release graphics resources before dropping the native window.
+    fn close(&mut self) -> Result<(), Box<dyn Error>> {
+        Ok(())
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,6 +43,7 @@ pub enum SurfaceOperation {
     CreateSurface,
     ResizeSurface,
     PresentFrame,
+    CloseSurface,
 }
 
 #[derive(Debug)]
@@ -73,6 +78,9 @@ impl Display for SurfaceError {
                 "Couldn't present the frame. {}. Run the example again to retry.",
                 self.cause
             ),
+            SurfaceOperation::CloseSurface => {
+                write!(f, "Couldn't close the drawing surface. {}.", self.cause)
+            }
         }
     }
 }
