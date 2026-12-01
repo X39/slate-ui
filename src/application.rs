@@ -1,4 +1,4 @@
-use crate::abstraction::{Component, RenderSurface};
+use crate::abstraction::{Component, RenderSurface, SurfaceError, SurfaceOperation};
 use crate::window::AppWindow;
 use std::error::Error;
 use std::fmt::{Display, Formatter};
@@ -15,7 +15,7 @@ type ResumedCallback = dyn Fn(&mut App, &ActiveEventLoop) -> Result<(), Box<dyn 
 #[derive(Debug)]
 pub enum AppError {
     EventLoop(EventLoopError),
-    SurfaceCreation(Box<dyn Error>),
+    Surface(SurfaceError),
     StaleWindowHandle,
     WindowLimit,
 }
@@ -24,7 +24,7 @@ impl Display for AppError {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::EventLoop(error) => write!(f, "winit event loop failed: {error}"),
-            Self::SurfaceCreation(error) => write!(f, "render surface creation failed: {error}"),
+            Self::Surface(error) => Display::fmt(error, f),
             Self::StaleWindowHandle => write!(f, "window handle is stale or no longer live"),
             Self::WindowLimit => write!(f, "window registry reached its capacity"),
         }
@@ -35,7 +35,7 @@ impl Error for AppError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::EventLoop(error) => Some(error),
-            Self::SurfaceCreation(error) => Some(error.as_ref()),
+            Self::Surface(error) => Some(error),
             _ => None,
         }
     }
@@ -114,7 +114,17 @@ impl App {
         &mut self,
         event_loop: &ActiveEventLoop,
     ) -> Result<WindowHandle, AppError> {
-        let surface = (self.surface_factory)(event_loop).map_err(AppError::SurfaceCreation)?;
+        let result = (self.surface_factory)(event_loop);
+        self.insert_surface_result(result)
+    }
+
+    fn insert_surface_result(
+        &mut self,
+        result: Result<Box<dyn RenderSurface>, Box<dyn Error>>,
+    ) -> Result<WindowHandle, AppError> {
+        let surface = result.map_err(|error| {
+            AppError::Surface(SurfaceError::new(SurfaceOperation::CreateSurface, error))
+        })?;
         self.insert_surface(surface)
     }
 
@@ -289,6 +299,7 @@ mod tests {
     use crate::abstraction::Renderer;
     use crate::{Color, Component, Length, ScaleScope, Size};
     use std::cell::Cell;
+    use std::fmt::{Display, Formatter};
     use std::rc::Rc;
 
     #[derive(Default)]
@@ -376,6 +387,17 @@ mod tests {
         }
     }
 
+    #[derive(Debug)]
+    struct FakeBackendError;
+
+    impl Display for FakeBackendError {
+        fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+            write!(f, "injected create failure")
+        }
+    }
+
+    impl Error for FakeBackendError {}
+
     #[test]
     fn stale_handle_cannot_reach_reused_slot() {
         let id = WindowId::dummy();
@@ -456,5 +478,28 @@ mod tests {
             .unwrap());
         assert!(app.last_error.is_none());
         assert_eq!(app.active_window_count(), 0);
+    }
+
+    #[test]
+    fn surface_failures_are_terminal_and_diagnostic_creation() {
+        let mut app = test_app();
+        let error = app
+            .insert_surface_result(Err(Box::new(FakeBackendError)))
+            .unwrap_err();
+        let AppError::Surface(surface_error) = error else {
+            panic!("expected a surface error");
+        };
+        assert_eq!(surface_error.operation(), SurfaceOperation::CreateSurface);
+        assert_eq!(
+            std::error::Error::source(&surface_error)
+                .unwrap()
+                .to_string(),
+            "injected create failure"
+        );
+        assert_eq!(
+            surface_error.to_string(),
+            "Couldn't create the drawing surface. injected create failure. Run the example again to retry."
+        );
+        assert!(app.windows.is_empty());
     }
 }

@@ -67,7 +67,10 @@ impl AppWindow {
     }
 
     pub(crate) fn is_active(&self) -> bool {
-        matches!(self.state, WindowState::Live | WindowState::Closing)
+        matches!(
+            self.state,
+            WindowState::Live | WindowState::Closing | WindowState::Failed
+        )
     }
 
     pub(crate) fn is_vacant(&self) -> bool {
@@ -109,9 +112,10 @@ impl AppWindow {
             return Ok(());
         }
         if let Some(surface) = self.render_surface.as_mut() {
-            surface
-                .resize(width, height)
-                .map_err(|error| SurfaceError::new(SurfaceOperation::ResizeSurface, error))?;
+            if let Err(error) = surface.resize(width, height) {
+                self.state = WindowState::Failed;
+                return Err(SurfaceError::new(SurfaceOperation::ResizeSurface, error));
+            }
         }
         self.layout_root();
         if let Some(surface) = self.render_surface.as_ref() {
@@ -172,9 +176,10 @@ impl AppWindow {
         };
         surface.start_rendering();
         root.render(surface.renderer(), scale);
-        surface
-            .finish_rendering()
-            .map_err(|error| SurfaceError::new(SurfaceOperation::PresentFrame, error))?;
+        if let Err(error) = surface.finish_rendering() {
+            self.state = WindowState::Failed;
+            return Err(SurfaceError::new(SurfaceOperation::PresentFrame, error));
+        }
         Ok(())
     }
 

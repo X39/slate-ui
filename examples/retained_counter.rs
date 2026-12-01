@@ -292,7 +292,7 @@ fn main() {
             SkiaRenderer::create(event_loop).map(|surface| surface as Box<dyn RenderSurface>)
         });
     if let Err(error) = result {
-        eprintln!("Slate UI counter failed: {error}");
+        eprintln!("{error}");
     }
 }
 
