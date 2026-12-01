@@ -48,7 +48,7 @@ The three red runs exposed an unregistered Button, two caption words without a n
 
 ## Deviations
 
-BoundView exposes a subscription method that also permits feature-free hosts to use the same validated tree. 
+BoundView exposes a subscription method that also permits feature-free hosts to use the same validated tree.
 
 ## Commits
 
