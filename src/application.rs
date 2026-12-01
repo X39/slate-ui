@@ -9,7 +9,15 @@ use winit::event::{StartCause, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::WindowId;
 
-type EventLoopAttributes = ();
+use std::rc::Rc;
+use std::sync::Arc;
+
+#[derive(Clone, Debug)]
+pub struct BindingWake {
+    window: WindowHandle,
+    mount: Arc<()>,
+}
+type EventLoopAttributes = BindingWake;
 type SurfaceFactory = dyn Fn(&ActiveEventLoop) -> Result<Box<dyn RenderSurface>, Box<dyn Error>>;
 type ResumedCallback = dyn Fn(&mut App, &ActiveEventLoop) -> Result<(), Box<dyn Error>>;
 
@@ -97,6 +105,10 @@ impl AppBuilder {
             .build()
             .map_err(|error| Box::new(AppError::EventLoop(error)) as Box<dyn Error>)?;
         let mut app = App::new(surface_factory);
+        let proxy = event_loop.create_proxy();
+        app.send_wake = Rc::new(move |wake| {
+            let _ = proxy.send_event(wake);
+        });
         app.resumed = self.resumed.take();
         app.resized = self.resized.take();
         event_loop
@@ -116,6 +128,7 @@ pub struct App {
     windows: Vec<AppWindow>,
     last_error: Option<Box<dyn Error>>,
     surface_factory: Box<SurfaceFactory>,
+    send_wake: Rc<dyn Fn(BindingWake)>,
 }
 
 impl App {
@@ -129,6 +142,7 @@ impl App {
             windows: Vec::new(),
             last_error: None,
             surface_factory: Box::new(surface_factory),
+            send_wake: Rc::new(|_| {}),
         }
     }
 
@@ -241,6 +255,34 @@ impl App {
         Ok(())
     }
 
+    pub fn load_and_mount_bound(
+        &mut self,
+        handle: WindowHandle,
+        registry: &SlateContext,
+        source_name: &str,
+        xml: &str,
+        model: &dyn crate::ViewModel,
+    ) -> Result<(), AppError> {
+        let sender = self.send_wake.clone();
+        let window = self.resolve_mut(handle, AppWindow::is_operable)?;
+        let view = registry
+            .load_bound(source_name, xml, model)
+            .map_err(AppError::Sxml)?;
+        window.mount_bound(view, move |mount| {
+            sender(BindingWake {
+                window: handle,
+                mount,
+            })
+        });
+        Ok(())
+    }
+
+    fn binding_wake(&mut self, wake: BindingWake) {
+        if let Ok(window) = self.resolve_mut(wake.window, AppWindow::is_operable) {
+            window.binding_wake(&wake.mount);
+        }
+    }
+
     pub fn mount(
         &mut self,
         handle: WindowHandle,
@@ -316,6 +358,10 @@ impl ApplicationHandler<EventLoopAttributes> for App {
                 self.fail(event_loop, error);
             }
         }
+    }
+
+    fn user_event(&mut self, _: &ActiveEventLoop, wake: BindingWake) {
+        self.binding_wake(wake);
     }
 
     fn new_events(&mut self, _event_loop: &ActiveEventLoop, _cause: StartCause) {}

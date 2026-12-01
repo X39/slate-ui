@@ -15,6 +15,7 @@ pub trait TextMetrics {
 
 pub struct TextBlock {
     text: String,
+    property: Option<Rc<dyn crate::DisplayProperty>>,
     metrics: Rc<dyn TextMetrics>,
     visible_end: usize,
     baseline: f32,
@@ -47,13 +48,18 @@ impl TextBlock {
     }
 
     pub fn register(context: &mut SlateContext, metrics: Rc<dyn TextMetrics>) {
-        context.register_factory(SLATE_NAMESPACE, "TextBlock", move |element| {
+        context.register_bound_factory(SLATE_NAMESPACE, "TextBlock", move |element, bindings| {
             let text = element
                 .take_property("", "Text")
-                .ok_or_else(|| element.token.error("expected a Text literal"))?
-                .value;
+                .ok_or_else(|| element.token.error("expected Text"))?;
+            let property = if text.value.trim_start().starts_with('{') {
+                Some(bindings.property(&text, "TextBlock.Text")?)
+            } else {
+                None
+            };
             Ok(Box::new(Self {
-                text,
+                text: text.value,
+                property,
                 metrics: metrics.clone(),
                 visible_end: 0,
                 baseline: 0.0,
@@ -64,12 +70,25 @@ impl TextBlock {
 
 impl Component for TextBlock {
     fn measure(&self, _: Size<f32>, scale: ScaleScope) -> Size<f32> {
-        Size::new_units(self.metrics.advance(&self.text, scale), LABEL_LINE_HEIGHT)
+        Size::new_units(
+            self.metrics.advance(
+                self.property
+                    .as_ref()
+                    .map(|p| p.text())
+                    .as_deref()
+                    .unwrap_or(&self.text),
+                scale,
+            ),
+            LABEL_LINE_HEIGHT,
+        )
     }
 
     fn arrange(&mut self, given: Size<f32>, scale: ScaleScope) -> Size<f32> {
         let width: f32 = scale.to_units_horizontal(given.width);
         let height: f32 = scale.to_units_vertical(given.height);
+        if let Some(property) = &self.property {
+            self.text = property.text();
+        }
         self.visible_end = 0;
         self.baseline = self.metrics.baseline(scale);
         if height >= LABEL_LINE_HEIGHT && width > 0.0 {
@@ -122,6 +141,7 @@ mod tests {
     fn long_label_finds_the_longest_fitting_scalar_prefix_with_bounded_measurements() {
         let metrics = Rc::new(CountedMetrics(Cell::new(0)));
         let mut label = TextBlock {
+            property: None,
             text: format!("fi日e\u{301}{}", "z".repeat(4096)),
             metrics: metrics.clone(),
             visible_end: 0,

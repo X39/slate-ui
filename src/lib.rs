@@ -2,7 +2,9 @@ pub mod abstraction;
 pub mod color;
 pub mod components;
 pub mod data;
+pub mod mvvm;
 pub mod sxml;
+pub use mvvm::{Command, DisplayProperty, Member, Observable, Subscription, ViewModel};
 pub mod visuals;
 
 #[cfg(feature = "skia-gl")]

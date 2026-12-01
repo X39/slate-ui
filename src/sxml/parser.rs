@@ -150,7 +150,79 @@ impl Element {
     }
 }
 
-type Factory = dyn Fn(&mut Element) -> Result<Built, ConstructionError>;
+pub struct Bindings<'a> {
+    model: Option<&'a dyn crate::ViewModel>,
+    properties: Vec<std::rc::Rc<dyn crate::DisplayProperty>>,
+}
+
+impl Bindings<'_> {
+    pub fn property(
+        &mut self,
+        attribute: &Property,
+        target: &str,
+    ) -> Result<std::rc::Rc<dyn crate::DisplayProperty>, ConstructionError> {
+        match self.member(attribute, target, "Binding", "property")? {
+            crate::Member::Property(property) => {
+                self.properties.push(property.clone());
+                Ok(property)
+            }
+            crate::Member::Command(_) => Err(attribute.token.error(format!(
+                "{} is a command; {target} requires a displayable property. Bind a property here.",
+                attribute.value
+            ))),
+        }
+    }
+
+    pub fn command(
+        &self,
+        attribute: &Property,
+        target: &str,
+    ) -> Result<crate::Command, ConstructionError> {
+        match self.member(attribute, target, "Callback", "command")? {
+            crate::Member::Command(command) => Ok(command),
+            crate::Member::Property(_) => Err(attribute.token.error(format!(
+                "{} is a property; {target} requires a command. Bind a command here.",
+                attribute.value
+            ))),
+        }
+    }
+
+    fn member(
+        &self,
+        attribute: &Property,
+        target: &str,
+        directive: &str,
+        kind: &str,
+    ) -> Result<crate::Member, ConstructionError> {
+        let expression = attribute.value.trim();
+        let mut words = expression
+            .strip_prefix('{')
+            .and_then(|s| s.strip_suffix('}'))
+            .unwrap_or("")
+            .split_whitespace();
+        let (op, name, extra) = (words.next(), words.next(), words.next());
+        let Some(name) = name.filter(|s| !s.contains(['{', '}'])) else {
+            return Err(attribute.token.error(format!("Invalid {kind} expression '{expression}' for {target}. Use {{{directive} member}}.")));
+        };
+        if op != Some(directive) || extra.is_some() {
+            return Err(attribute.token.error(format!("Invalid {kind} expression '{expression}' for {target}. Use {{{directive} member}}.")));
+        }
+        let model = self.model.ok_or_else(|| {
+            attribute.token.error(format!(
+                "Missing model for {kind} '{name}' on {target}. Supply a view model."
+            ))
+        })?;
+        model.resolve(name).ok_or_else(|| attribute.token.error(format!("unknown {kind} '{name}' for {target}. Check the {kind} name against the view model.")))
+    }
+}
+
+/// A validated component tree whose observations have not yet been attached.
+pub struct BoundView {
+    pub root: Box<dyn Component>,
+    pub(crate) properties: Vec<std::rc::Rc<dyn crate::DisplayProperty>>,
+}
+
+type Factory = dyn Fn(&mut Element, &mut Bindings<'_>) -> Result<Built, ConstructionError>;
 
 pub struct SlateContext {
     components: BTreeMap<ExpandedName, Box<Factory>>,
@@ -175,8 +247,16 @@ impl SlateContext {
     where
         F: Fn(&mut Element) -> Result<Box<dyn Component>, ConstructionError> + 'static,
     {
-        self.insert(namespace, name, move |element| {
-            factory(element).map(Built::Plain)
+        self.register_bound_factory(namespace, name, move |element, _| factory(element));
+    }
+
+    pub fn register_bound_factory<F>(&mut self, namespace: &str, name: &str, factory: F)
+    where
+        F: Fn(&mut Element, &mut Bindings<'_>) -> Result<Box<dyn Component>, ConstructionError>
+            + 'static,
+    {
+        self.insert(namespace, name, move |element, bindings| {
+            factory(element, bindings).map(Built::Plain)
         });
     }
 
@@ -184,7 +264,7 @@ impl SlateContext {
         &mut self,
         namespace: &str,
         name: &str,
-        factory: impl Fn(&mut Element) -> Result<Built, ConstructionError> + 'static,
+        factory: impl Fn(&mut Element, &mut Bindings<'_>) -> Result<Built, ConstructionError> + 'static,
     ) {
         self.components.insert(
             ExpandedName {
@@ -196,7 +276,7 @@ impl SlateContext {
     }
 
     pub fn register_component<T: DeclarativeComponent>(&mut self, namespace: &str, name: &str) {
-        self.insert(namespace, name, |element| {
+        self.insert(namespace, name, |element, _| {
             let mut result = T::create_new_boxed();
             for node in element.content.drain(..) {
                 match node {
@@ -227,23 +307,55 @@ impl SlateContext {
     }
 
     pub fn load(&self, source_name: &str, xml: &str) -> Result<Box<dyn Component>, SxmlError> {
-        let xml = xml.strip_prefix('\u{feff}').unwrap_or(xml);
-        self.parse(xml).map_err(|error| {
-            let offset = xml.floor_char_boundary(error.token.offset.min(xml.len()));
-            let prefix = xml[..offset].replace("\r\n", "\n").replace('\r', "\n");
-            let line = prefix.bytes().filter(|&b| b == b'\n').count() + 1;
-            let column = prefix.rsplit('\n').next().unwrap_or("").chars().count() + 1;
-            SxmlError {
-                source_name: source_name.into(),
-                line,
-                column,
-                construct: error.token.spelling,
-                reason: error.reason,
-            }
-        })
+        self.load_document(source_name, xml, None)
+            .map(|view| view.root)
     }
 
-    fn parse(&self, xml: &str) -> Result<Box<dyn Component>, ConstructionError> {
+    pub fn load_bound(
+        &self,
+        source_name: &str,
+        xml: &str,
+        model: &dyn crate::ViewModel,
+    ) -> Result<BoundView, SxmlError> {
+        self.load_document(source_name, xml, Some(model))
+    }
+
+    fn load_document(
+        &self,
+        source_name: &str,
+        xml: &str,
+        model: Option<&dyn crate::ViewModel>,
+    ) -> Result<BoundView, SxmlError> {
+        let mut bindings = Bindings {
+            model,
+            properties: Vec::new(),
+        };
+        let xml = xml.strip_prefix('\u{feff}').unwrap_or(xml);
+        self.parse(xml, &mut bindings)
+            .map(|root| BoundView {
+                root,
+                properties: bindings.properties,
+            })
+            .map_err(|error| {
+                let offset = xml.floor_char_boundary(error.token.offset.min(xml.len()));
+                let prefix = xml[..offset].replace("\r\n", "\n").replace('\r', "\n");
+                let line = prefix.bytes().filter(|&b| b == b'\n').count() + 1;
+                let column = prefix.rsplit('\n').next().unwrap_or("").chars().count() + 1;
+                SxmlError {
+                    source_name: source_name.into(),
+                    line,
+                    column,
+                    construct: error.token.spelling,
+                    reason: error.reason,
+                }
+            })
+    }
+
+    fn parse(
+        &self,
+        xml: &str,
+        bindings: &mut Bindings<'_>,
+    ) -> Result<Box<dyn Component>, ConstructionError> {
         if let Some((at, c)) = xml.char_indices().find(|&(_, c)| !syntax::legal_char(c)) {
             return Err(
                 Token::new(&format!("U+{:04X}", c as u32), at).error("illegal XML character")
@@ -427,7 +539,7 @@ impl SlateContext {
                 .ok_or_else(|| Token::new("end tag", start).error("unexpected closing tag"))?;
             namespaces.restore(mark);
             element.finish_text();
-            let built = self.components[&element.name](&mut element)?;
+            let built = self.components[&element.name](&mut element, bindings)?;
             element.finish()?;
             if let Some((parent, _)) = stack.last_mut() {
                 parent.content.push(Content::Child(Child {

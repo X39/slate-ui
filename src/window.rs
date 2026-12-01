@@ -11,7 +11,16 @@ pub(crate) enum WindowState {
     Failed,
 }
 
+use std::{cell::Cell, rc::Rc, sync::Arc};
+
+struct MountObservers {
+    identity: Arc<()>,
+    dirty: Rc<Cell<bool>>,
+    _subscriptions: Vec<crate::Subscription>,
+}
+
 pub struct AppWindow {
+    observers: Option<MountObservers>,
     pub(crate) id: Option<WindowId>,
     pub(crate) generation: usize,
     pub(crate) render_surface: Option<Box<dyn RenderSurface>>,
@@ -49,6 +58,7 @@ impl AppWindow {
             id,
             render_surface,
             root: None,
+            observers: None,
             state,
             generation,
             window_height_px: height,
@@ -59,9 +69,49 @@ impl AppWindow {
     }
 
     pub fn mount(&mut self, root: Box<dyn Component>) {
+        self.observers = None;
         self.root = Some(root);
         self.layout_root();
         self.request_redraw();
+    }
+
+    pub(crate) fn mount_bound(
+        &mut self,
+        view: crate::sxml::parser::BoundView,
+        wake: impl Fn(Arc<()>) + 'static,
+    ) {
+        let identity = Arc::new(());
+        let dirty = Rc::new(Cell::new(false));
+        let invalidate: Rc<dyn Fn()> = {
+            let identity = identity.clone();
+            let dirty = dirty.clone();
+            Rc::new(move || {
+                if !dirty.replace(true) {
+                    wake(identity.clone())
+                }
+            })
+        };
+        let subscriptions = view
+            .properties
+            .iter()
+            .map(|p| p.observe(invalidate.clone()))
+            .collect();
+        self.mount(view.root);
+        self.observers = Some(MountObservers {
+            identity,
+            dirty,
+            _subscriptions: subscriptions,
+        });
+    }
+
+    pub(crate) fn binding_wake(&self, identity: &Arc<()>) {
+        if self
+            .observers
+            .as_ref()
+            .is_some_and(|o| Arc::ptr_eq(identity, &o.identity) && o.dirty.get())
+        {
+            self.request_redraw();
+        }
     }
 
     fn request_redraw(&self) {
@@ -188,6 +238,9 @@ impl AppWindow {
         if self.window_width_px == 0 || self.window_height_px == 0 {
             return;
         }
+        if let Some(o) = &self.observers {
+            o.dirty.set(false);
+        }
         let size = self.window_size_in_units();
         let scale = self.scale_scope();
         if let Some(root) = self.root.as_mut() {
@@ -209,6 +262,9 @@ impl AppWindow {
             return Ok(());
         }
         let scale = self.scale_scope();
+        if self.observers.as_ref().is_some_and(|o| o.dirty.get()) {
+            self.layout_root();
+        }
         let (Some(root), Some(surface)) = (self.root.as_ref(), self.render_surface.as_mut()) else {
             return Ok(());
         };
