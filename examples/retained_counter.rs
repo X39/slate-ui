@@ -467,6 +467,22 @@ mod bound_tests {
         assert_eq!(arrange_frame(&mut *root,480.,320.,1.).words.len(),4);
     }
     #[test]
+    fn bound_value_overflow() {
+        let model=CounterModel::new();
+        let mut root=counter_context(Rc::new(Metrics)).load_bound("bound",COUNTER_DOCUMENT,&model).unwrap().root;
+        for (value,width,expected) in [(9,480.,"9"),(10,480.,"10"),(-421,80.,"…"),(-421,69.,""),(42,320.,"42")] {
+            model.value.set(value);
+            let frame=arrange_frame(&mut *root,width,320.,1.);
+            let numeric=frame.words.iter().find(|w| w.text.starts_with(|c:char| c=='-' || c=='…' || c.is_ascii_digit()));
+            assert_eq!(numeric.map_or("",|w|w.text.as_str()),expected);
+            if let Some(word)=numeric {assert!((word.x+(6.*expected.chars().count() as f32)/2.-width/2.).abs() <= 1.);}
+        }
+        model.value.set(-12345);
+        let mut frame=RecordingRenderer::default();
+        root.render(&mut frame,ScaleScope::new(320,320,1.,1.));
+        assert!(frame.words.iter().any(|w| w.text=="42"));
+    }
+    #[test]
     fn pointer_bound_view() {
         let model=CounterModel::new();
         let view=counter_context(Rc::new(Metrics)).load_bound("bound",COUNTER_DOCUMENT,&model);
