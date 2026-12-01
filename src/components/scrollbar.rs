@@ -50,37 +50,32 @@ impl Component for ScrollBar {
     }
 
     fn arrange(&mut self, given: Size<f32>, scale: ScaleScope) -> Size<f32> {
-        let p_value = (self.value - self.min_value) / (self.max_value - self.min_value);
-        let p_bar = f32::min(self.bar_value / (self.max_value - self.min_value), 1.0);
+        let width: f32 = scale.to_pixels_horizontal(given.width);
+        let height: f32 = scale.to_pixels_vertical(given.height);
+        let (extent, cross_extent, requested): (f32, f32, f32) = match self.mode {
+            Orientation::Horizontal => (width, height, scale.to_pixels_vertical(self.thickness)),
+            Orientation::Vertical => (height, width, scale.to_pixels_horizontal(self.thickness)),
+        };
+        let extent = extent.max(0.0);
+        self.render_thickness = requested
+            .max(0.0)
+            .min(cross_extent.max(0.0))
+            .min(extent / 2.0);
+        let track = extent - 2.0 * self.render_thickness;
+        let range = f64::from(self.max_value) - f64::from(self.min_value);
+        let fraction = |value: f64, fallback: f32| {
+            if range.is_finite() && range > 0.0 && value.is_finite() {
+                (value / range).clamp(0.0, 1.0) as f32
+            } else {
+                fallback
+            }
+        };
+        self.bar_length = track * fraction(f64::from(self.bar_value), 1.0);
+        let value = f64::from(self.value) - f64::from(self.min_value);
+        self.bar_offset = (track - self.bar_length) * fraction(value, 0.0);
         self.size = match self.mode {
-            Orientation::Horizontal => {
-                self.render_thickness = f32::min(
-                    scale.to_pixels_horizontal(self.thickness),
-                    scale.to_pixels_horizontal(given.height),
-                );
-                let width: f32 = scale.to_pixels_horizontal(given.width);
-                let bar_total: f32 = width - self.render_thickness - self.render_thickness;
-                self.bar_length = bar_total * p_bar;
-                self.bar_offset = (bar_total - self.bar_length) * p_value;
-                Size::<f32> {
-                    height: Length::Pixels(self.render_thickness),
-                    width: given.width,
-                }
-            }
-            Orientation::Vertical => {
-                self.render_thickness = f32::min(
-                    scale.to_pixels_vertical(self.thickness),
-                    scale.to_pixels_vertical(given.width),
-                );
-                let height: f32 = scale.to_pixels_vertical(given.height);
-                let bar_total: f32 = height - self.render_thickness - self.render_thickness;
-                self.bar_length = bar_total * p_bar;
-                self.bar_offset = (bar_total - self.bar_length) * p_value;
-                Size::<f32> {
-                    height: given.height,
-                    width: Length::Pixels(self.render_thickness),
-                }
-            }
+            Orientation::Horizontal => Size::new_pixels(extent, self.render_thickness),
+            Orientation::Vertical => Size::new_pixels(self.render_thickness, extent),
         };
         self.size
     }
@@ -95,23 +90,23 @@ impl DeclarativeComponent for ScrollBar {
     where
         Self: Sized,
     {
-        todo!()
+        Box::new(Self::new())
     }
 
     fn can_set_text(&self) -> bool {
-        todo!()
+        false
     }
 
-    fn set_text(&mut self, text: String) -> Result<(), Box<dyn Error>> {
-        todo!()
+    fn set_text(&mut self, _text: String) -> Result<(), Box<dyn Error>> {
+        Err("ScrollBar does not accept text".into())
     }
 
     fn can_add_child(&self) -> bool {
-        todo!()
+        false
     }
 
-    fn add_child(&mut self, child: Box<dyn DeclarativeComponent>) -> Result<(), Box<dyn Error>> {
-        todo!()
+    fn add_child(&mut self, _child: Box<dyn DeclarativeComponent>) -> Result<(), Box<dyn Error>> {
+        Err("ScrollBar does not accept children".into())
     }
 }
 
@@ -227,7 +222,7 @@ impl ScrollBar {
 
                 // Scroll Bar
                 let x = Length::Pixels(0f32);
-                let y = Length::Pixels(bar_offset);
+                let y = Length::Pixels(bar_offset + thickness);
                 let width = Length::Pixels(thickness);
                 let height = Length::Pixels(bar_length);
                 visuals::Rectangle {
@@ -257,5 +252,38 @@ impl ScrollBar {
             render_thickness: 0f32,
             min_value: 0f32,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn thumb_stays_inside_track_and_uses_cross_axis_thickness() {
+        let scale = ScaleScope::new(200, 80, 1.0, 1.0);
+        let mut bar = ScrollBar::new();
+        bar.thickness = Length::Percentage(0.1);
+        let bounds = Size::new_pixels(200.0, 80.0);
+        bar.arrange(bounds, scale);
+        assert_eq!(
+            (bar.render_thickness, bar.bar_length, bar.bar_offset),
+            (8.0, 184.0, 0.0)
+        );
+
+        bar.mode = Orientation::Vertical;
+        bar.max_value = 10.0;
+        bar.value = 20.0;
+        bar.bar_value = 5.0;
+        bar.arrange(bounds, scale);
+        assert_eq!(
+            (bar.render_thickness, bar.bar_length, bar.bar_offset),
+            (20.0, 20.0, 20.0)
+        );
+        bar.arrange(Size::new_pixels(200.0, 2.0), scale);
+        assert_eq!(
+            (bar.render_thickness, bar.bar_length, bar.bar_offset),
+            (1.0, 0.0, 0.0)
+        );
     }
 }
