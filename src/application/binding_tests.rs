@@ -156,3 +156,64 @@ fn binding_replacement() {
     h.app.load_and_mount(h.handle,&h.registry,"static","<Numeral/>").unwrap();
     assert_eq!(a.connected.get(),0);
 }
+
+#[test]
+fn binding_lifecycle_detaches_on_close_destroy_and_surface_errors() {
+    for transition in ["close", "failed close", "destroy", "resize", "start", "finish"] {
+        let mut h = Harness::new();
+        let model = ProbeModel::new(|| {});
+        h.mount(&model);
+        model.value.set(1);
+        let pending = h.wakes.borrow_mut().pop().unwrap();
+        match transition {
+            "close" => h.app.close(h.handle).unwrap(),
+            "failed close" => {h.counts.fail_close.set(true); h.app.close(h.handle).unwrap_err();},
+            "destroy" => { h.app.destroy_window(h.id).unwrap(); },
+            "resize" => {h.counts.fail_resize.set(true); h.app.resize(h.handle,20,20).unwrap_err();},
+            other => {
+                if other == "start" {h.counts.fail_start.set(true)} else {h.counts.fail_present.set(true)}
+                h.app.handle_window_event(h.id,WindowEvent::RedrawRequested).unwrap_err();
+            }
+        }
+        assert_eq!(model.connected.get(),0,"{transition}");
+        model.value.set(2);
+        assert!(h.wakes.borrow().is_empty());
+        let requests = h.counts.redraw_requests.get();
+        h.app.binding_wake(pending.clone());
+        assert_eq!(h.counts.redraw_requests.get(),requests);
+        h.app.destroy_window(h.id).unwrap();
+        let next=h.app.insert_surface(Box::new(FakeSurface{id:h.id,counts:h.counts.clone()})).unwrap();
+        assert_eq!(next.index,h.handle.index);
+        assert_ne!(next.generation,h.handle.generation);
+        h.app.binding_wake(pending);
+        assert_eq!(h.counts.redraw_requests.get(),requests);
+    }
+}
+
+#[test]
+fn binding_lifecycle_suspend_restore_and_other_window() {
+    let mut h=Harness::new();
+    let a=ProbeModel::new(|| {});
+    let b=ProbeModel::new(|| {});
+    h.mount(&a);
+    let id=WindowId::from(2);
+    let counts=Rc::new(Counts::default());
+    let other=h.app.insert_surface(Box::new(FakeSurface{id,counts:counts.clone()})).unwrap();
+    h.app.load_and_mount_bound(other,&h.registry,"other",SOURCE,&b).unwrap();
+    a.value.set(1);
+    h.app.resize(h.handle,0,320).unwrap();
+    let requests=h.counts.redraw_requests.get();
+    a.value.set(2);
+    a.value.set(3);
+    b.value.set(42);
+    for wake in h.wakes.take(){h.app.binding_wake(wake);}
+    h.frame();
+    assert_eq!(h.counts.redraw_requests.get(),requests);
+    assert_eq!(h.counts.presents.get(),0);
+    h.app.handle_window_event(id,WindowEvent::RedrawRequested).unwrap();
+    assert_eq!(&*counts.paint.borrow(), &["42"]);
+    h.app.resize(h.handle,320,480).unwrap();
+    h.frame();
+    assert_eq!(&*h.counts.paint.borrow(), &["3"]);
+    assert_eq!(a.connected.get(),1);
+}
