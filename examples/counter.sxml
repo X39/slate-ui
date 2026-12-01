@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<app:CounterView xmlns="http://slate-ui.dev/schema" xmlns:app="urn:slate-ui:counter">
+    <app:Zero/>
+</app:CounterView>

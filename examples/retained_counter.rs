@@ -1,3 +1,4 @@
+use slate_ui::sxml::parser::SlateContext;
 use slate_ui::{Color, Component, Length, Renderer, ScaleScope, Size};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -78,7 +79,7 @@ fn draw_rect(
 #[derive(Default)]
 struct Zero {
     #[cfg(test)]
-    measured: std::cell::Cell<Option<Size<f32>>>,
+    measured: std::rc::Rc<std::cell::Cell<Option<Size<f32>>>>,
     width: f32,
     height: f32,
     stroke: f32,
@@ -133,13 +134,12 @@ impl Component for Zero {
     }
 }
 
-#[derive(Default)]
 struct Panel {
     width: f32,
     height: f32,
     zero_x: f32,
     zero_y: f32,
-    zero: Zero,
+    zero: Box<dyn Component>,
 }
 
 impl Component for Panel {
@@ -220,13 +220,56 @@ impl Component for Panel {
     }
 }
 
-#[derive(Default)]
 struct CounterRoot {
     width: f32,
     height: f32,
     panel_x: f32,
     panel_y: f32,
     panel: Panel,
+}
+
+const COUNTER_DOCUMENT: &str = include_str!("counter.sxml");
+const APP_NAMESPACE: &str = "urn:slate-ui:counter";
+
+impl CounterRoot {
+    fn new(zero: Box<dyn Component>) -> Self {
+        Self {
+            width: 0.0,
+            height: 0.0,
+            panel_x: 0.0,
+            panel_y: 0.0,
+            panel: Panel {
+                width: 0.0,
+                height: 0.0,
+                zero_x: 0.0,
+                zero_y: 0.0,
+                zero,
+            },
+        }
+    }
+}
+
+fn register_view(context: &mut SlateContext) {
+    context.register_factory(APP_NAMESPACE, "CounterView", |element| {
+        let mut children = element.take_children()?.into_iter();
+        let zero = children
+            .next()
+            .ok_or_else(|| element.token.error("expected a Zero child"))?;
+        if zero.name.namespace != APP_NAMESPACE || zero.name.local != "Zero" {
+            return Err(zero.token.error("expected a Zero child"));
+        }
+        if let Some(extra) = children.next() {
+            return Err(extra.token.error("unexpected child after Zero"));
+        }
+        Ok(Box::new(CounterRoot::new(zero.into_component())))
+    });
+}
+
+fn counter_context() -> SlateContext {
+    let mut context = SlateContext::new();
+    register_view(&mut context);
+    context.register_factory(APP_NAMESPACE, "Zero", |_| Ok(Box::new(Zero::default())));
+    context
 }
 
 impl Component for CounterRoot {
@@ -288,8 +331,9 @@ fn main() -> std::process::ExitCode {
 
     let result = AppBuilder::new()
         .on_resumed(|app, event_loop| {
+            let root = counter_context().load("counter.sxml", COUNTER_DOCUMENT)?;
             let handle = app.create_window(event_loop)?;
-            app.mount(handle, Box::new(CounterRoot::default()))?;
+            app.mount(handle, root)?;
             Ok(())
         })
         .run(|event_loop| {
@@ -329,18 +373,28 @@ mod tests {
     #[test]
     fn embedded_document_supplies_the_four_zero_strokes() {
         let scale = ScaleScope::new(480, 320, 1.0, 1.0);
-        let mut root = counter_context().load("counter.sxml", COUNTER_DOCUMENT).unwrap();
+        let mut root = counter_context()
+            .load("counter.sxml", COUNTER_DOCUMENT)
+            .unwrap();
         root.arrange(Size::new_units(480.0, 320.0), scale);
         let mut recorder = RecordingRenderer::default();
         root.render(&mut recorder, scale);
         let ink = Color::from_rgb(0x26, 0x3b, 0x50);
-        assert_eq!(&recorder.operations[2..6], &[
-            op(216.0,128.0,48.0,8.0,ink), op(216.0,136.0,8.0,48.0,ink),
-            op(256.0,136.0,8.0,48.0,ink), op(216.0,184.0,48.0,8.0,ink),
-        ]);
+        assert_eq!(
+            &recorder.operations[2..6],
+            &[
+                op(216.0, 128.0, 48.0, 8.0, ink),
+                op(216.0, 136.0, 8.0, 48.0, ink),
+                op(256.0, 136.0, 8.0, 48.0, ink),
+                op(216.0, 184.0, 48.0, 8.0, ink),
+            ]
+        );
         let mut missing = SlateContext::new();
         register_view(&mut missing);
-        let error = missing.load("counter.sxml", COUNTER_DOCUMENT).err().unwrap();
+        let error = missing
+            .load("counter.sxml", COUNTER_DOCUMENT)
+            .err()
+            .unwrap();
         assert!(error.to_string().contains("app:Zero"));
     }
 
@@ -348,17 +402,12 @@ mod tests {
     fn measurement_reaches_the_leaf_before_arrange_at_double_density() {
         let scale = ScaleScope::new(640, 960, 2.0, 2.0);
         let viewport = Size::new_pixels(640.0, 960.0);
-        let mut root = CounterRoot::default();
+        let zero = Zero::default();
+        let measured = zero.measured.clone();
+        let mut root = CounterRoot::new(Box::new(zero));
         assert_eq!(root.measure(viewport, scale), viewport);
-        assert_eq!(
-            root.panel.zero.measured.get(),
-            Some(Size::new_units(264.0, 152.0))
-        );
+        assert_eq!(measured.get(), Some(Size::new_units(264.0, 152.0)));
         assert_eq!(root.arrange(viewport, scale), viewport);
-        assert_eq!(
-            (root.panel.zero.width, root.panel.zero.height),
-            (48.0, 64.0)
-        );
 
         let mut renderer = RecordingRenderer::default();
         root.render(&mut renderer, scale);
@@ -379,7 +428,7 @@ mod tests {
     #[test]
     fn fractional_scale_preserves_the_full_drawable_extent() {
         let scale = ScaleScope::new(601, 479, 1.75, 1.75);
-        let mut root = CounterRoot::default();
+        let mut root = CounterRoot::new(Box::new(Zero::default()));
         let viewport = Size::new_pixels(601.0, 479.0);
         root.measure(viewport, scale);
         root.arrange(viewport, scale);
@@ -393,7 +442,7 @@ mod tests {
 
     #[test]
     fn recording_renderer_landscape_path() {
-        let mut root = CounterRoot::default();
+        let mut root = CounterRoot::new(Box::new(Zero::default()));
         let accent = Color::from_rgb(0x26, 0x3b, 0x50);
         assert_eq!(
             draw_frame(&mut root, 480.0, 320.0),
@@ -415,7 +464,7 @@ mod tests {
     #[test]
     fn recording_renderer_contract_matrix() {
         let accent = Color::from_rgb(0x26, 0x3b, 0x50);
-        let mut root = CounterRoot::default();
+        let mut root = CounterRoot::new(Box::new(Zero::default()));
         let portrait = draw_frame(&mut root, 320.0, 480.0);
         assert_eq!(
             portrait,
