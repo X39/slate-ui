@@ -327,6 +327,24 @@ mod tests {
     }
 
     #[test]
+    fn embedded_document_supplies_the_four_zero_strokes() {
+        let scale = ScaleScope::new(480, 320, 1.0, 1.0);
+        let mut root = counter_context().load("counter.sxml", COUNTER_DOCUMENT).unwrap();
+        root.arrange(Size::new_units(480.0, 320.0), scale);
+        let mut recorder = RecordingRenderer::default();
+        root.render(&mut recorder, scale);
+        let ink = Color::from_rgb(0x26, 0x3b, 0x50);
+        assert_eq!(&recorder.operations[2..6], &[
+            op(216.0,128.0,48.0,8.0,ink), op(216.0,136.0,8.0,48.0,ink),
+            op(256.0,136.0,8.0,48.0,ink), op(216.0,184.0,48.0,8.0,ink),
+        ]);
+        let mut missing = SlateContext::new();
+        register_view(&mut missing);
+        let error = missing.load("counter.sxml", COUNTER_DOCUMENT).err().unwrap();
+        assert!(error.to_string().contains("app:Zero"));
+    }
+
+    #[test]
     fn measurement_reaches_the_leaf_before_arrange_at_double_density() {
         let scale = ScaleScope::new(640, 960, 2.0, 2.0);
         let viewport = Size::new_pixels(640.0, 960.0);
