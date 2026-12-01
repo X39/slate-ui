@@ -118,17 +118,26 @@ fn create_window_config(
     let window = glutin_winit::finalize_window(event_loop, attributes, &config)?;
     Ok((window, config))
 }
-#[cfg(feature = "skia-gl")]
 pub struct SkiaRenderer {
+    // Drop the drawable and its config before the native window they refer to.
+    drawable: Option<Drawable>,
+    config: Config,
+    window: Window,
+    initial_size: (u32, u32),
+}
+
+struct Drawable {
     surface: Surface,
-    gl_surface: glutin::surface::Surface<WindowSurface>,
     gr_context: skia_safe::gpu::DirectContext,
     gl_context: PossiblyCurrentContext,
-    window: Window,
+    gl_surface: glutin::surface::Surface<WindowSurface>,
     framebuffer_info: FramebufferInfo,
-    num_samples: usize,
-    stencil_size: usize,
 }
+
+fn drawable_extent(width: u32, height: u32) -> Option<(NonZeroU32, NonZeroU32)> {
+    Some((NonZeroU32::new(width)?, NonZeroU32::new(height)?))
+}
+
 impl Renderer for SkiaRenderer {
     fn draw_rectangle(
         &mut self,
@@ -152,13 +161,17 @@ impl Renderer for SkiaRenderer {
             fill.alpha() as f32 / 255f32,
         );
         let paint = sb::Paint::new(&color, None);
-        self.canvas().draw_rect(&rect, &paint);
+        if let Some(drawable) = &mut self.drawable {
+            drawable.surface.canvas().draw_rect(&rect, &paint);
+        }
     }
     fn translate(&mut self, scale: ScaleScope, x: Length<f32>, y: Length<f32>) {
         let x = scale.to_pixels(x, Horizontal);
         let y = scale.to_pixels(y, Vertical);
         let rect = sb::Vector::new(x, y);
-        self.canvas().translate(rect);
+        if let Some(drawable) = &mut self.drawable {
+            drawable.surface.canvas().translate(rect);
+        }
     }
 }
 
@@ -167,12 +180,91 @@ impl RenderSurface for SkiaRenderer {
         let attributes = WindowAttributes::default()
             .with_title("Slate UI counter")
             .with_inner_size(Size::Logical(LogicalSize::<f64>::new(480f64, 320f64)));
-        let (window, gl_config) = create_window_config(event_loop, attributes)?;
-        let raw_window_handle = window
-            .window_handle()
-            .map_err(|error| Box::new(error) as Box<dyn Error>)?
-            .as_raw();
+        let (window, config) = create_window_config(event_loop, attributes)?;
+        let size = window.inner_size();
+        let mut renderer = Box::new(Self {
+            drawable: None,
+            config,
+            window,
+            initial_size: size.into(),
+        });
+        renderer.resize(size.width, size.height)?;
+        Ok(renderer)
+    }
 
+    fn window_id(&self) -> WindowId {
+        self.window.id()
+    }
+
+    fn drawable_size(&self) -> (u32, u32) {
+        self.window.inner_size().into()
+    }
+
+    fn initial_drawable_size(&self) -> (u32, u32) {
+        self.initial_size
+    }
+
+    fn scale_factor(&self) -> f32 {
+        self.window.scale_factor() as f32
+    }
+
+    fn request_redraw(&self) {
+        self.window.request_redraw();
+    }
+
+    fn resize(&mut self, width: u32, height: u32) -> Result<(), Box<dyn Error>> {
+        let Some((width, height)) = drawable_extent(width, height) else {
+            return Ok(());
+        };
+        match &mut self.drawable {
+            Some(drawable) => {
+                drawable
+                    .gl_surface
+                    .resize(&drawable.gl_context, width, height);
+                drawable.surface = wrap_surface(
+                    &mut drawable.gr_context,
+                    &self.config,
+                    drawable.framebuffer_info,
+                    width,
+                    height,
+                )?;
+            }
+            None => {
+                self.drawable = Some(Drawable::new(&self.window, &self.config, width, height)?);
+            }
+        }
+        Ok(())
+    }
+
+    fn start_rendering(&mut self) {
+        if let Some(drawable) = &mut self.drawable {
+            let canvas = drawable.surface.canvas();
+            canvas.reset_matrix();
+            canvas.clear(WHITE);
+        }
+    }
+
+    fn renderer(&mut self) -> &mut dyn Renderer {
+        self
+    }
+
+    fn finish_rendering(&mut self) -> Result<(), Box<dyn Error>> {
+        if let Some(drawable) = &mut self.drawable {
+            drawable.gr_context.flush_and_submit();
+            drawable.gl_surface.swap_buffers(&drawable.gl_context)?;
+        }
+        Ok(())
+    }
+}
+
+impl Drawable {
+    fn new(
+        window: &Window,
+        gl_config: &Config,
+        width: NonZeroU32,
+        height: NonZeroU32,
+    ) -> Result<Self, Box<dyn Error>> {
+        let raw_window_handle = window.window_handle()?.as_raw();
         let context_attributes = ContextAttributesBuilder::new().build(Some(raw_window_handle));
         let fallback_context_attributes = ContextAttributesBuilder::new()
             .with_context_api(ContextApi::Gles(None))
@@ -180,12 +272,12 @@ impl RenderSurface for SkiaRenderer {
         let not_current_gl_context = unsafe {
             match gl_config
                 .display()
-                .create_context(&gl_config, &context_attributes)
+                .create_context(gl_config, &context_attributes)
             {
                 Ok(d) => d,
                 Err(glutin_err) => match gl_config
                     .display()
-                    .create_context(&gl_config, &fallback_context_attributes)
+                    .create_context(gl_config, &fallback_context_attributes)
                 {
                     Ok(d) => d,
                     Err(gles_error) => {
@@ -197,21 +289,13 @@ impl RenderSurface for SkiaRenderer {
                 },
             }
         };
-        let (width, height): (u32, u32) = window.inner_size().into();
-        let width_non_zero = NonZeroU32::new(width)
-            .ok_or_else(|| Box::new(Errors::InvalidDrawableSize) as Box<dyn Error>)?;
-        let height_non_zero = NonZeroU32::new(height)
-            .ok_or_else(|| Box::new(Errors::InvalidDrawableSize) as Box<dyn Error>)?;
         let attrs = SurfaceAttributesBuilder::<WindowSurface>::new().build(
             raw_window_handle,
-            width_non_zero,
-            height_non_zero,
+            width,
+            height,
         );
         let gl_surface = unsafe {
-            match gl_config
-                .display()
-                .create_window_surface(&gl_config, &attrs)
-            {
+            match gl_config.display().create_window_surface(gl_config, &attrs) {
                 Ok(d) => d,
                 Err(err) => return Err(Box::new(Errors::FailedToCreateGlSurface(Box::new(err)))),
             }
@@ -253,92 +337,29 @@ impl RenderSurface for SkiaRenderer {
                 ..Default::default()
             }
         };
-        let num_samples = gl_config.num_samples() as usize;
-        let stencil_size = gl_config.stencil_size() as usize;
-        let size = window.inner_size();
-        let size = (
-            size.width
-                .try_into()
-                .map_err(|_| Box::new(Errors::InvalidDrawableSize) as Box<dyn Error>)?,
-            size.height
-                .try_into()
-                .map_err(|_| Box::new(Errors::InvalidDrawableSize) as Box<dyn Error>)?,
-        );
-        let backend_render_target =
-            backend_render_targets::make_gl(size, num_samples, stencil_size, fb_info);
-
-        let surface = match gpu::surfaces::wrap_backend_render_target(
-            &mut gr_context,
-            &backend_render_target,
-            SurfaceOrigin::BottomLeft,
-            ColorType::RGBA8888,
-            None,
-            None,
-        ) {
-            None => return Err(Box::new(Errors::FailedToWrapBackendTarget)),
-            Some(d) => d,
-        };
-
-        Ok(Box::new(SkiaRenderer {
+        let surface = wrap_surface(&mut gr_context, gl_config, fb_info, width, height)?;
+        Ok(Self {
             surface,
             gl_surface,
             gr_context,
             gl_context,
-            window,
             framebuffer_info: fb_info,
-            num_samples,
-            stencil_size,
-        }))
-    }
-
-    fn window_id(&self) -> WindowId {
-        self.window.id()
-    }
-
-    fn drawable_size(&self) -> (u32, u32) {
-        self.window.inner_size().into()
-    }
-
-    fn scale_factor(&self) -> f32 {
-        self.window.scale_factor() as f32
-    }
-
-    fn request_redraw(&self) {
-        self.window.request_redraw();
-    }
-
-    fn resize(&mut self, width: u32, height: u32) -> Result<(), Box<dyn Error>> {
-        let width_non_zero = NonZeroU32::new(width)
-            .ok_or_else(|| Box::new(Errors::InvalidDrawableSize) as Box<dyn Error>)?;
-        let height_non_zero = NonZeroU32::new(height)
-            .ok_or_else(|| Box::new(Errors::InvalidDrawableSize) as Box<dyn Error>)?;
-        self.gl_surface
-            .resize(&self.gl_context, width_non_zero, height_non_zero);
-        self.surface = self.wrap_surface(width, height)?;
-        Ok(())
-    }
-
-    fn start_rendering(&mut self) {
-        self.canvas().reset_matrix();
-        self.canvas().clear(WHITE);
-    }
-
-    fn renderer(&mut self) -> &mut dyn Renderer {
-        self
-    }
-
-    fn finish_rendering(&mut self) -> Result<(), Box<dyn Error>> {
-        self.gr_context.flush_and_submit();
-        self.gl_surface
-            .swap_buffers(&self.gl_context)
-            .map_err(|error| Box::new(error) as Box<dyn Error>)?;
-        Ok(())
+        })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn zero_extent_defers_the_native_drawable() {
+        for size in [(0, 0), (0, 320), (480, 0)] {
+            assert!(drawable_extent(size.0, size.1).is_none());
+        }
+        let (width, height) = drawable_extent(321, 481).unwrap();
+        assert_eq!((width.get(), height.get()), (321, 481));
+    }
 
     #[test]
     fn empty_config_selection_returns_creation_diagnostic() {
@@ -360,31 +381,36 @@ mod tests {
     }
 }
 
+fn wrap_surface(
+    context: &mut gpu::DirectContext,
+    config: &Config,
+    info: FramebufferInfo,
+    width: NonZeroU32,
+    height: NonZeroU32,
+) -> Result<Surface, Box<dyn Error>> {
+    let width: i32 = width.get().try_into()?;
+    let height: i32 = height.get().try_into()?;
+    let target = backend_render_targets::make_gl(
+        (width, height),
+        config.num_samples() as usize,
+        config.stencil_size() as usize,
+        info,
+    );
+    gpu::surfaces::wrap_backend_render_target(
+        context,
+        &target,
+        SurfaceOrigin::BottomLeft,
+        ColorType::RGBA8888,
+        None,
+        None,
+    )
+    .ok_or_else(|| Box::new(Errors::FailedToWrapBackendTarget) as Box<dyn Error>)
+}
+
 impl SkiaRenderer {
-    fn wrap_surface(&mut self, width: u32, height: u32) -> Result<Surface, Box<dyn Error>> {
-        let width: i32 = width
-            .try_into()
-            .map_err(|_| Box::new(Errors::InvalidDrawableSize) as Box<dyn Error>)?;
-        let height: i32 = height
-            .try_into()
-            .map_err(|_| Box::new(Errors::InvalidDrawableSize) as Box<dyn Error>)?;
-        let target = backend_render_targets::make_gl(
-            (width, height),
-            self.num_samples,
-            self.stencil_size,
-            self.framebuffer_info,
-        );
-        gpu::surfaces::wrap_backend_render_target(
-            &mut self.gr_context,
-            &target,
-            SurfaceOrigin::BottomLeft,
-            ColorType::RGBA8888,
-            None,
-            None,
-        )
-        .ok_or_else(|| Box::new(Errors::FailedToWrapBackendTarget) as Box<dyn Error>)
-    }
-    pub fn canvas(&mut self) -> &Canvas {
-        self.surface.canvas()
+    pub fn canvas(&mut self) -> Option<&Canvas> {
+        self.drawable
+            .as_mut()
+            .map(|drawable| drawable.surface.canvas())
     }
 }
