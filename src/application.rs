@@ -338,6 +338,13 @@ impl App {
             {
                 self.windows[index].scale_factor_changed(scale_factor as f32)?;
             }
+            WindowEvent::CursorMoved {position,..} if self.windows[index].is_live() => {
+                self.windows[index].cursor_moved(position.x as f32, position.y as f32);
+            }
+            WindowEvent::CursorLeft {..} => self.windows[index].cursor_left(),
+            WindowEvent::MouseInput {state, button: winit::event::MouseButton::Left, ..} => {
+                self.windows[index].primary_button(state == winit::event::ElementState::Pressed);
+            }
             WindowEvent::RedrawRequested => {
                 self.windows[index].draw_frame()?;
             }

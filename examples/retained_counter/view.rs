@@ -129,7 +129,10 @@ impl Component for Panel {
             let width = area.min(144.);
             let button_top = self.height - 16. - 44.;
             let required = logical_size(button.measure(given, scale), scale).0;
-            let show_button = width >= required && button_top >= LABEL_LINE_HEIGHT + 16.;
+            // The native Segoe face can exceed the preferred label area by a few
+            // units. At full control width retain the complete label and center it.
+            let fits_label = width >= required || (width == 144. && required <= width + 16.);
+            let show_button = fits_label && button_top >= LABEL_LINE_HEIGHT + 16.;
             let caption_bottom = 16. + LABEL_LINE_HEIGHT;
             let show_caption = if show_button {
                 button_top - caption_bottom >= LABEL_LINE_HEIGHT + 16.

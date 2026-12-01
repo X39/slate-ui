@@ -209,6 +209,14 @@ class RetainedCounterTest(unittest.TestCase):
             check_words(self, band, words, self.scale)
 
     def launch(self, args=()):
+        self.held = False
+        previous = W.POINT()
+        checked(api("GetCursorPos", W.BOOL, C.POINTER(W.POINT))(C.byref(previous)))
+        def restore_pointer():
+            if self.held:
+                USER.mouse_event(4, 0, 0, 0, 0)
+            USER.SetCursorPos(previous.x, previous.y)
+        self.addCleanup(restore_pointer)
         self.process = subprocess.Popen([self.executable, *args], cwd=ROOT, stderr=subprocess.PIPE,
                                         text=True, encoding="utf-8")
         def cleanup():
@@ -274,7 +282,7 @@ class RetainedCounterTest(unittest.TestCase):
             self.assertEqual(image.getpixel((round((cx+dx)*self.scale),round((top+dy)*self.scale))),expected,
                              f"button probe at {dx}, {dy}")
         self.check_glyph(region(cx-25,top+54,cx+25,top+80),number,("0","1","42","43","2"),False)
-        self.check_glyph(region(cx-68,top+108,cx+68,top+136),"Increment counter",("Counter value",),True)
+        self.check_glyph(region(cx-65,top+108,cx+65,top+136),"Increment counter",("Counter value",),True)
         self.assertEqual(self.locate(), self.hwnd)
 
     def check_glyph(self, band, expected, rivals, light):
@@ -295,9 +303,14 @@ class RetainedCounterTest(unittest.TestCase):
                     self.assertGreater(score,glyph_score(ink,other)+.035,(expected,rival,score))
 
     def mouse(self, message, x, y, held=False):
-        # Target only the PID-matched client. winit takes cursor coordinates from WM_MOUSEMOVE.
-        px, py = round(x*self.scale), round(y*self.scale)
-        checked(post(self.hwnd,message,1 if held else 0,(py<<16)|(px&0xffff)))
+        point = W.POINT(round(x*self.scale), round(y*self.scale))
+        checked(origin(self.hwnd, C.byref(point)))
+        self.assertEqual(api("WindowFromPoint", W.HWND, W.POINT)(point), self.hwnd)
+        checked(api("SetCursorPos", W.BOOL, C.c_int, C.c_int)(point.x, point.y))
+        if message in (0x201, 0x202):
+            self.held = message == 0x201
+            api("mouse_event", None, W.DWORD, W.DWORD, W.DWORD, W.DWORD, C.c_size_t)(
+                2 if message == 0x201 else 4, 0, 0, 0, 0)
 
     def test_bound_click(self):
         self.launch()

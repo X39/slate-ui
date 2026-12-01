@@ -29,6 +29,7 @@ pub struct AppWindow {
     pub(crate) generation: usize,
     pub(crate) render_surface: Option<Box<dyn RenderSurface>>,
     mounted: Option<Mount>,
+    cursor: Option<(f32, f32)>,
     state: WindowState,
     pub window_width_px: usize,
     pub window_height_px: usize,
@@ -62,6 +63,7 @@ impl AppWindow {
             id,
             render_surface,
             mounted: None,
+            cursor: None,
             state,
             generation,
             window_height_px: height,
@@ -119,6 +121,36 @@ impl AppWindow {
             .is_some_and(|o| Arc::ptr_eq(identity, &o.identity) && o.dirty.get())
         {
             self.request_redraw();
+        }
+    }
+
+    fn pointer(&mut self, event: crate::PointerEvent) {
+        if self.is_live() && self.mounted.as_mut().is_some_and(|m| m.root.pointer(event)) {
+            self.request_redraw();
+        }
+    }
+
+    pub(crate) fn cursor_moved(&mut self, x:f32, y:f32) {
+        self.cursor=Some((x,y));
+        let (x,y)=self.logical_cursor().unwrap();
+        self.pointer(crate::PointerEvent::Move(x,y));
+    }
+
+    fn logical_cursor(&self) -> Option<(f32,f32)> {
+        let scale=self.scale_scope();
+        self.cursor.map(|(x,y)| (scale.to_units_horizontal(Length::Pixels(x)),scale.to_units_vertical(Length::Pixels(y))))
+    }
+
+    pub(crate) fn cursor_left(&mut self) {
+        self.cursor=None;
+        self.pointer(crate::PointerEvent::Leave);
+    }
+
+    pub(crate) fn primary_button(&mut self, down:bool) {
+        match (down,self.logical_cursor()) {
+            (true,Some((x,y))) => self.pointer(crate::PointerEvent::PrimaryDown(x,y)),
+            (false,Some((x,y))) => self.pointer(crate::PointerEvent::PrimaryUp(x,y)),
+            (_,None) => self.pointer(crate::PointerEvent::Cancel),
         }
     }
 
@@ -390,7 +422,37 @@ mod tests {
             self.0.drawable_size.get().unwrap_or((480, 320))
         }
 
-        fn request_redraw(&self) {
+        fn pointer(&mut self, event: crate::PointerEvent) {
+        if self.is_live() && self.mounted.as_mut().is_some_and(|m| m.root.pointer(event)) {
+            self.request_redraw();
+        }
+    }
+
+    pub(crate) fn cursor_moved(&mut self, x:f32, y:f32) {
+        self.cursor=Some((x,y));
+        let (x,y)=self.logical_cursor().unwrap();
+        self.pointer(crate::PointerEvent::Move(x,y));
+    }
+
+    fn logical_cursor(&self) -> Option<(f32,f32)> {
+        let scale=self.scale_scope();
+        self.cursor.map(|(x,y)| (scale.to_units_horizontal(Length::Pixels(x)),scale.to_units_vertical(Length::Pixels(y))))
+    }
+
+    pub(crate) fn cursor_left(&mut self) {
+        self.cursor=None;
+        self.pointer(crate::PointerEvent::Leave);
+    }
+
+    pub(crate) fn primary_button(&mut self, down:bool) {
+        match (down,self.logical_cursor()) {
+            (true,Some((x,y))) => self.pointer(crate::PointerEvent::PrimaryDown(x,y)),
+            (false,Some((x,y))) => self.pointer(crate::PointerEvent::PrimaryUp(x,y)),
+            (_,None) => self.pointer(crate::PointerEvent::Cancel),
+        }
+    }
+
+    fn request_redraw(&self) {
             self.0.redraw_requests.set(self.0.redraw_requests.get() + 1);
         }
 
