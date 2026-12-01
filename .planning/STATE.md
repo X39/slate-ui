@@ -4,12 +4,12 @@ milestone: v0.1
 milestone_name: Working SXML example
 current_phase: 01
 current_phase_name: Retained Component Host
-status: executing
-stopped_at: Completed 01-04-PLAN.md
-last_updated: "2026-12-01T14:13:21.431Z"
+status: verifying
+stopped_at: Awaiting native Phase 1 visual verification
+last_updated: "2026-12-01T14:33:47.564124+00:00"
 last_activity: 2026-12-01
-last_activity_desc: Phase 1 planned with public-contract, retained-host, lifecycle, and surface-recovery slices
-state_head: 8dc4192b393e9c9170417dfbbb274b3208889494
+last_activity_desc: Phase 1 implemented and reviewed. Native portrait, exposure and restore checks remain.
+state_head: 989f66b1d8970a2565b6e6477e0d7675ae5ed402
 progress:
   total_phases: 4
   completed_phases: 0
@@ -29,16 +29,15 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 
 ## Current Position
 
-Phase: 01 (Retained Component Host) — READY TO EXECUTE
+Phase: 01 (Retained Component Host) — AWAITING VISUAL VERIFICATION
 Plan: 4 of 4 in current phase
-Status: Ready to execute
-Last activity: 2026-12-01 — Phase 1 planned in four validated execution waves
+Status: 4/4 plans executed. 12/14 verification criteria passed.
+Last activity: 2026-12-01 — Phase 1 fixes verified with 26 library and 4 example tests
 
 Progress: [░░░░░░░░░░] 0%
 
 ## Performance Metrics
 
-No implementation plans have run yet.
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
@@ -76,7 +75,7 @@ None yet.
 ### Blockers/Concerns
 
 - Exact binding syntax, child storage, and notification mechanics remain open decisions to settle against the sample in Phases 2 and 3.
-- After successful native window creation, content mounting reaches `todo!()`. Phase 1 replaces that placeholder and mounts the example's own root.
+- Native verification needs the final portrait, exposure and restore observations in 01-VERIFICATION.md.
 
 ## Deferred Items
 
@@ -87,5 +86,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-01T14:13:21.330Z
-Stopped at: Completed 01-04-PLAN.md
-Resume file: None
+Stopped at: Awaiting native Phase 1 visual verification
+Resume file: .planning/phases/01-retained-component-host/01-VERIFICATION.md
