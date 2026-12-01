@@ -113,6 +113,15 @@ impl AppWindow {
         self.layout_root();
     }
 
+    pub(crate) fn scale_factor_changed(&mut self, scale: f32) -> Result<(), SurfaceError> {
+        self.set_pixels_per_cm(scale, scale);
+        if let Some(surface) = self.render_surface.as_ref() {
+            let (width, height) = surface.drawable_size();
+            self.resize(width, height)?;
+        }
+        Ok(())
+    }
+
     pub fn resize(&mut self, width: u32, height: u32) -> Result<(), SurfaceError> {
         if !self.is_operable() {
             return Ok(());
@@ -213,6 +222,8 @@ mod tests {
     #[derive(Default)]
     struct Counts {
         arrange: Cell<usize>,
+        arranged_size: Cell<Size<f32>>,
+        drawable_size: Cell<Option<(u32, u32)>>,
         draw: Cell<usize>,
         present: Cell<usize>,
         redraw_requests: Cell<usize>,
@@ -238,6 +249,7 @@ mod tests {
 
         fn arrange(&mut self, given: Size<f32>, _scale: ScaleScope) -> Size<f32> {
             self.0.arrange.set(self.0.arrange.get() + 1);
+            self.0.arranged_size.set(given);
             given
         }
 
@@ -275,7 +287,7 @@ mod tests {
         }
 
         fn drawable_size(&self) -> (u32, u32) {
-            (480, 320)
+            self.0.drawable_size.get().unwrap_or((480, 320))
         }
 
         fn request_redraw(&self) {
@@ -328,6 +340,26 @@ mod tests {
         assert_eq!(counts.arrange.get(), 1);
         assert_eq!(counts.draw.get(), 2);
         assert_eq!(counts.present.get(), 2);
+        assert_eq!(counts.drops.get(), 0);
+    }
+
+    #[test]
+    fn scale_change_relayouts_and_invalidates_at_the_new_drawable_size() {
+        let counts = Rc::new(Counts::default());
+        let surface = Box::new(FakeSurface(counts.clone()));
+        let mut window = AppWindow::new(Some(surface.window_id()), Some(surface), 1);
+        window.mount(Box::new(FakeRoot(counts.clone())));
+        assert_eq!(counts.arranged_size.get(), Size::new_units(480.0, 320.0));
+
+        counts.drawable_size.set(Some((800, 600)));
+        window.scale_factor_changed(2.0).unwrap();
+        assert_eq!(counts.arranged_size.get(), Size::new_units(400.0, 300.0));
+        assert_eq!(window.window_size_in_pixels(), Size::new_pixels(800, 600));
+        assert_eq!(counts.redraw_requests.get(), 2);
+        assert_eq!(counts.draw.get(), 0);
+
+        window.resize(960, 640).unwrap();
+        assert_eq!(counts.arranged_size.get(), Size::new_units(480.0, 320.0));
         assert_eq!(counts.drops.get(), 0);
     }
 

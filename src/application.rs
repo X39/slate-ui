@@ -253,6 +253,9 @@ impl App {
             WindowEvent::Resized(size) => {
                 self.windows[index].resize(size.width, size.height)?;
             }
+            WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
+                self.windows[index].scale_factor_changed(scale_factor as f32)?;
+            }
             WindowEvent::RedrawRequested => {
                 self.windows[index].redraw()?;
             }
