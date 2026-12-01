@@ -121,7 +121,7 @@ where
 
     fn to_units(self, px: usize, ppc: f32) -> T {
         match self {
-            Length::Pixels(v) => (v / ppc).round().into(),
+            Length::Pixels(v) => (v / ppc).into(),
             Length::Units(v) => v.into(),
             Length::Percentage(v) => (v * px as f32 / ppc).into(),
         }

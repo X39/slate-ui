@@ -396,7 +396,11 @@ impl Drawable {
         let (surface, gr_context, framebuffer_info) = match target {
             Ok(target) => target,
             Err(error) => {
-                gl_context.make_not_current()?;
+                if let Err(cleanup) = gl_context.make_not_current() {
+                    log::warn!(
+                        "Failed to release GL context after Skia target creation failed: {cleanup}"
+                    );
+                }
                 return Err(error);
             }
         };

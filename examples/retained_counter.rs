@@ -359,6 +359,21 @@ mod tests {
     }
 
     #[test]
+    fn fractional_scale_preserves_the_full_drawable_extent() {
+        let scale = ScaleScope::new(601, 479, 1.75, 1.75);
+        let mut root = CounterRoot::default();
+        let viewport = Size::new_pixels(601.0, 479.0);
+        root.measure(viewport, scale);
+        root.arrange(viewport, scale);
+        let mut renderer = RecordingRenderer::default();
+        root.render(&mut renderer, scale);
+        assert_eq!(
+            renderer.operations[0],
+            op(0.0, 0.0, 601.0, 479.0, Color::WHITE)
+        );
+    }
+
+    #[test]
     fn recording_renderer_landscape_path() {
         let mut root = CounterRoot::default();
         let accent = Color::from_rgb(0x26, 0x3b, 0x50);

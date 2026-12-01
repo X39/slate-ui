@@ -1,6 +1,5 @@
 use crate::abstraction::{Component, RenderSurface, SurfaceError, SurfaceOperation};
 use crate::data::{Length, ScaleScope, Size};
-use crate::sxml::parser::SlateContext;
 use winit::window::WindowId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -160,10 +159,6 @@ impl AppWindow {
         self.layout_root();
         self.request_redraw();
         Ok(())
-    }
-
-    pub fn set_window_content<T>(&mut self, _context: &mut SlateContext) {
-        let _ = std::marker::PhantomData::<T>;
     }
 
     pub fn scale_scope(&self) -> ScaleScope {
