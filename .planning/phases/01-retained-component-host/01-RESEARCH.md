@@ -403,12 +403,16 @@ fn resize_drawable(&mut self, width: u32, height: u32) -> Result<(), BackendErro
 | A4 | No error-derive or slot-map package is needed for Phase 1. | Standard Stack / Alternatives | Boilerplate may grow, but introducing a package would require legitimacy review and is not justified by current scope. |
 | A5 | The exact proposed error type and variants (`BackendOperation`, `CreateSurface`, `ResizeSurface`, `PresentFrame`) are suitable public names. | Backend errors | Public naming is costly to change; planner should confirm naming while preserving operation/source semantics. |
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+Decision: resize or presentation failure is terminal for the supported sample, as approved in 01-UI-SPEC.md. Creation failure returns directly to the caller. The application can launch again to retry.
 
 1. **Should a reusable host permit retry after resize/present failure, or is a terminal failed surface sufficient for v0.1?**
    - What we know: The approved sample reports create/present errors and exits cleanly; zero size is a separate recoverable suspension path. [VERIFIED: 01-UI-SPEC.md]
    - What's unclear: Whether the public library contract promises backend retry without recreating the window.
    - Recommendation: For Phase 1, retain the root, mark the surface failed, return the operation/source, and let the sample exit. Document retry as not promised; do not silently continue rendering. [ASSUMED]
+
+Decision: keep recording tests with the visible example. Library unit tests cover slot and surface state.
 
 2. **Where should the headless tests live while reusing exactly the visible example components?**
    - What we know: Cargo examples and integration tests both consume only public library API; integration tests are definitely separate crates. [CITED: https://doc.rust-lang.org/cargo/reference/cargo-targets.html]
