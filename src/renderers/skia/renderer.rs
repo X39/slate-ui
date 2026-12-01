@@ -19,7 +19,7 @@ use std::convert::TryInto;
 use std::error::Error;
 use std::ffi::CStr;
 use std::fmt::Formatter;
-use std::num::NonZeroU32;
+use std::num::{NonZeroU32, TryFromIntError};
 use winit::dpi::{LogicalSize, Size};
 use winit::event_loop::ActiveEventLoop;
 use winit::raw_window_handle::{HasDisplayHandle, HasWindowHandle};
@@ -34,8 +34,8 @@ pub enum Errors {
     FailedToActivateContext(glutin::error::Error),
     FailedToCreateInterface,
     FailedToCreateDirectContext,
-    InvalidFramebufferBinding,
-    InvalidDrawableSize,
+    InvalidFramebufferBinding(TryFromIntError),
+    InvalidDrawableSize(TryFromIntError),
     FailedToWrapBackendTarget,
 }
 impl std::fmt::Display for Errors {
@@ -62,8 +62,8 @@ impl std::fmt::Display for Errors {
             }
             Errors::FailedToCreateInterface => write!(f, "Failed to create interface"),
             Errors::FailedToCreateDirectContext => write!(f, "Failed to create Skia GL context"),
-            Errors::InvalidFramebufferBinding => write!(f, "Invalid framebuffer binding"),
-            Errors::InvalidDrawableSize => write!(f, "Invalid drawable size"),
+            Errors::InvalidFramebufferBinding(_) => write!(f, "Invalid framebuffer binding"),
+            Errors::InvalidDrawableSize(_) => write!(f, "Drawable dimensions exceed Skia's limit"),
             Errors::FailedToWrapBackendTarget => write!(f, "Failed to wrap backend target"),
         }
     }
@@ -75,6 +75,9 @@ impl Error for Errors {
             | Self::FailedToCreateGlSurface(last_error)
             | Self::FailedToCreateGlContextForSurface(last_error) => Some(last_error.as_ref()),
             Self::FailedToActivateContext(error) => Some(error),
+            Self::InvalidFramebufferBinding(error) | Self::InvalidDrawableSize(error) => {
+                Some(error)
+            }
             _ => None,
         }
     }
@@ -145,8 +148,35 @@ struct Drawable {
     framebuffer_info: FramebufferInfo,
 }
 
-fn drawable_extent(width: u32, height: u32) -> Option<(NonZeroU32, NonZeroU32)> {
-    Some((NonZeroU32::new(width)?, NonZeroU32::new(height)?))
+#[derive(Clone, Copy, Debug)]
+struct DrawableExtent {
+    width: NonZeroU32,
+    height: NonZeroU32,
+    skia_size: (i32, i32),
+}
+
+impl DrawableExtent {
+    fn new(width: u32, height: u32) -> Result<Option<Self>, Errors> {
+        let (Some(width), Some(height)) = (NonZeroU32::new(width), NonZeroU32::new(height)) else {
+            return Ok(None);
+        };
+        // Validate both APIs' dimensions before mutating the native drawable.
+        let skia_size = (
+            width
+                .get()
+                .try_into()
+                .map_err(Errors::InvalidDrawableSize)?,
+            height
+                .get()
+                .try_into()
+                .map_err(Errors::InvalidDrawableSize)?,
+        );
+        Ok(Some(Self {
+            width,
+            height,
+            skia_size,
+        }))
+    }
 }
 
 impl Renderer for SkiaRenderer {
@@ -225,7 +255,7 @@ impl RenderSurface for SkiaRenderer {
     }
 
     fn resize(&mut self, width: u32, height: u32) -> Result<(), Box<dyn Error>> {
-        let Some((width, height)) = drawable_extent(width, height) else {
+        let Some(size) = DrawableExtent::new(width, height)? else {
             return Ok(());
         };
         match &mut self.drawable {
@@ -233,17 +263,16 @@ impl RenderSurface for SkiaRenderer {
                 drawable.activate()?;
                 drawable
                     .gl_surface
-                    .resize(&drawable.gl_context, width, height);
+                    .resize(&drawable.gl_context, size.width, size.height);
                 drawable.surface = wrap_surface(
                     &mut drawable.gr_context,
                     &self.config,
                     drawable.framebuffer_info,
-                    width,
-                    height,
+                    size.skia_size,
                 )?;
             }
             None => {
-                self.drawable = Some(Drawable::new(&self.window, &self.config, width, height)?);
+                self.drawable = Some(Drawable::new(&self.window, &self.config, size)?);
             }
         }
         Ok(())
@@ -317,8 +346,7 @@ impl Drawable {
     fn new(
         window: &Window,
         gl_config: &Config,
-        width: NonZeroU32,
-        height: NonZeroU32,
+        size: DrawableExtent,
     ) -> Result<Self, Box<dyn Error>> {
         let raw_window_handle = window.window_handle()?.as_raw();
         let context_attributes = ContextAttributesBuilder::new().build(Some(raw_window_handle));
@@ -347,8 +375,8 @@ impl Drawable {
         };
         let attrs = SurfaceAttributesBuilder::<WindowSurface>::new().build(
             raw_window_handle,
-            width,
-            height,
+            size.width,
+            size.height,
         );
         let gl_surface = unsafe {
             match gl_config.display().create_window_surface(gl_config, &attrs) {
@@ -364,7 +392,7 @@ impl Drawable {
                 )))
             }
         };
-        let target = Self::create_skia_target(gl_config, width, height);
+        let target = Self::create_skia_target(gl_config, size.skia_size);
         let (surface, gr_context, framebuffer_info) = match target {
             Ok(target) => target,
             Err(error) => {
@@ -383,8 +411,7 @@ impl Drawable {
 
     fn create_skia_target(
         gl_config: &Config,
-        width: NonZeroU32,
-        height: NonZeroU32,
+        skia_size: (i32, i32),
     ) -> Result<(Surface, gpu::DirectContext, FramebufferInfo), Box<dyn Error>> {
         let display = gl_config.display();
         let interface =
@@ -413,14 +440,14 @@ impl Drawable {
 
             let fboid = fboid
                 .try_into()
-                .map_err(|_| Box::new(Errors::InvalidFramebufferBinding) as Box<dyn Error>)?;
+                .map_err(Errors::InvalidFramebufferBinding)?;
             FramebufferInfo {
                 fboid,
                 format: skia_safe::gpu::gl::Format::RGBA8.into(),
                 ..Default::default()
             }
         };
-        let surface = wrap_surface(&mut gr_context, gl_config, fb_info, width, height)?;
+        let surface = wrap_surface(&mut gr_context, gl_config, fb_info, skia_size)?;
         Ok((surface, gr_context, fb_info))
     }
 }
@@ -431,11 +458,22 @@ mod tests {
 
     #[test]
     fn zero_extent_defers_the_native_drawable() {
-        for size in [(0, 0), (0, 320), (480, 0)] {
-            assert!(drawable_extent(size.0, size.1).is_none());
+        for size in [(0, 0), (0, 320), (480, 0), (u32::MAX, 0)] {
+            assert!(DrawableExtent::new(size.0, size.1).unwrap().is_none());
         }
-        let (width, height) = drawable_extent(321, 481).unwrap();
-        assert_eq!((width.get(), height.get()), (321, 481));
+        let extent = DrawableExtent::new(321, 481).unwrap().unwrap();
+        assert_eq!((extent.width.get(), extent.height.get()), (321, 481));
+        assert_eq!(extent.skia_size, (321, 481));
+    }
+
+    #[test]
+    fn oversized_drawable_preserves_the_conversion_cause() {
+        let too_large = i32::MAX as u32 + 1;
+        for (width, height) in [(too_large, 1), (1, too_large)] {
+            let error = DrawableExtent::new(width, height).unwrap_err();
+            assert!(matches!(error, Errors::InvalidDrawableSize(_)));
+            assert!(error.source().unwrap().is::<TryFromIntError>());
+        }
     }
 
     #[test]
@@ -462,13 +500,10 @@ fn wrap_surface(
     context: &mut gpu::DirectContext,
     config: &Config,
     info: FramebufferInfo,
-    width: NonZeroU32,
-    height: NonZeroU32,
+    size: (i32, i32),
 ) -> Result<Surface, Box<dyn Error>> {
-    let width: i32 = width.get().try_into()?;
-    let height: i32 = height.get().try_into()?;
     let target = backend_render_targets::make_gl(
-        (width, height),
+        size,
         config.num_samples() as usize,
         config.stencil_size() as usize,
         info,
