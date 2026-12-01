@@ -326,6 +326,57 @@ class RetainedCounterTest(unittest.TestCase):
         _,err=self.process.communicate(timeout=10)
         self.assertEqual((self.process.returncode,err),(0,""))
 
+    def portrait_size(self):
+        outer = W.RECT()
+        checked(rect(self.hwnd, C.byref(outer)))
+        _, _, w, h = self.geometry()
+        checked(position(self.hwnd, None, 0, 0, outer.right-outer.left-w+round(320*self.scale),
+                         outer.bottom-outer.top-h+round(480*self.scale), 0x16))
+
+    def click_at(self, x, y):
+        self.mouse(0x200, x, y)
+        self.mouse(0x201, x, y, True)
+        self.mouse(0x202, x, y)
+
+    def finish_bound(self):
+        checked(post(self.hwnd, 0x10, 0, 0))
+        _, errors = self.process.communicate(timeout=10)
+        self.assertEqual(self.process.returncode, 0, errors)
+        return errors.strip()
+
+    def test_native_model_write(self):
+        self.launch()
+        self.eventually(lambda: self.bound_frame("0"))
+        self.click_at(240,200)
+        self.eventually(lambda: self.bound_frame("1"))
+        self.mouse(0x200,20,20)
+        self.portrait_size()
+        self.eventually(lambda: self.bound_frame("42",320,480))
+        self.click_at(160,280)
+        portrait = lambda: self.bound_frame("43",320,480)
+        self.eventually(portrait)
+        self.mouse(0x201,160,280,True)
+        self.eventually(lambda: self.bound_frame("43",320,480,pressed=True))
+        self.mouse(0x200,35,170,True)
+        self.mouse(0x202,35,170)
+        self.eventually(portrait)
+        x,y,w,h=self.geometry()
+        cover=checked(create(0x08000008,"STATIC","",0x90000004,x,y,w,h,None,None,None,None))
+        try:
+            USER.UpdateWindow(W.HWND(cover))
+            self.eventually(lambda: self.assertEqual(
+                ImageGrab.grab((x+w//2,y+h//2,x+w//2+1,y+h//2+1),all_screens=True).convert("RGB").getpixel((0,0)),
+                (0,0,0)))
+        finally:
+            checked(destroy(cover))
+        self.eventually(portrait)
+        show(self.hwnd,6)
+        self.eventually(lambda: self.assertTrue(minimized(self.hwnd)))
+        show(self.hwnd,9)
+        self.eventually(lambda: self.assertFalse(minimized(self.hwnd)))
+        self.eventually(portrait)
+        self.assertEqual(self.finish_bound(),"")
+
     def test_native_lifecycle(self):
         self.lifecycle()
 
