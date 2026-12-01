@@ -3,11 +3,19 @@ use crate::data::{Length, ScaleScope, Size};
 use crate::sxml::parser::SlateContext;
 use winit::window::WindowId;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum WindowState {
+    Live,
+    Closing,
+    Vacant,
+}
+
 pub struct AppWindow {
     pub(crate) id: Option<WindowId>,
     pub(crate) generation: usize,
     pub(crate) render_surface: Option<Box<dyn RenderSurface>>,
     root: Option<Box<dyn Component>>,
+    state: WindowState,
     pub window_width_px: usize,
     pub window_height_px: usize,
     pub horizontal_pixels_per_cm: f32,
@@ -27,10 +35,16 @@ impl AppWindow {
                 (width as usize, height as usize, surface.scale_factor())
             })
             .unwrap_or((0, 0, 1.0));
+        let state = if id.is_some() && render_surface.is_some() {
+            WindowState::Live
+        } else {
+            WindowState::Vacant
+        };
         AppWindow {
             id,
             render_surface,
             root: None,
+            state,
             generation,
             window_height_px: height,
             window_width_px: width,
@@ -47,6 +61,32 @@ impl AppWindow {
         }
     }
 
+    pub(crate) fn is_live(&self) -> bool {
+        self.state == WindowState::Live
+    }
+
+    pub(crate) fn is_active(&self) -> bool {
+        matches!(self.state, WindowState::Live | WindowState::Closing)
+    }
+
+    pub(crate) fn is_vacant(&self) -> bool {
+        self.state == WindowState::Vacant
+    }
+
+    pub(crate) fn begin_close(&mut self) {
+        if self.state == WindowState::Live {
+            self.state = WindowState::Closing;
+            self.render_surface = None;
+        }
+    }
+
+    pub(crate) fn destroy(&mut self) {
+        self.state = WindowState::Vacant;
+        self.id = None;
+        self.render_surface = None;
+        self.root = None;
+    }
+
     pub fn set_pixels_per_cm(&mut self, horizontal: f32, vertical: f32) {
         self.horizontal_pixels_per_cm = horizontal;
         self.vertical_pixels_per_cm = vertical;
@@ -59,6 +99,9 @@ impl AppWindow {
     }
 
     pub fn resize(&mut self, width: u32, height: u32) -> Result<(), Box<dyn std::error::Error>> {
+        if !self.is_live() {
+            return Ok(());
+        }
         self.window_width_px = width as usize;
         self.window_height_px = height as usize;
         if width == 0 || height == 0 {
@@ -114,6 +157,9 @@ impl AppWindow {
     }
 
     pub fn redraw(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+        if !self.is_live() {
+            return Ok(());
+        }
         if self.window_width_px == 0 || self.window_height_px == 0 {
             return Ok(());
         }

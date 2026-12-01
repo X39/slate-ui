@@ -16,7 +16,7 @@ type ResumedCallback = dyn Fn(&mut App, &ActiveEventLoop) -> Result<(), Box<dyn 
 pub enum AppError {
     EventLoop(EventLoopError),
     SurfaceCreation(Box<dyn Error>),
-    InvalidWindowHandle,
+    StaleWindowHandle,
     WindowLimit,
 }
 
@@ -25,7 +25,7 @@ impl Display for AppError {
         match self {
             Self::EventLoop(error) => write!(f, "winit event loop failed: {error}"),
             Self::SurfaceCreation(error) => write!(f, "render surface creation failed: {error}"),
-            Self::InvalidWindowHandle => write!(f, "window handle is no longer valid"),
+            Self::StaleWindowHandle => write!(f, "window handle is stale or no longer live"),
             Self::WindowLimit => write!(f, "window registry reached its capacity"),
         }
     }
@@ -128,7 +128,7 @@ impl App {
             .windows
             .iter_mut()
             .enumerate()
-            .find(|(_, window)| window.id.is_none())
+            .find(|(_, window)| window.is_vacant())
         {
             let generation = vacant.generation.saturating_add(1);
             *vacant = AppWindow::new(Some(native_id), Some(surface), generation);
@@ -148,15 +148,48 @@ impl App {
     }
 
     pub fn close(&mut self, handle: WindowHandle) -> Result<(), AppError> {
-        self.windows
-            .get(handle.index)
-            .filter(|window| window.id.is_some() && window.generation == handle.generation)
-            .ok_or(AppError::InvalidWindowHandle)?;
+        self.resolve_mut(handle)?.begin_close();
         Ok(())
     }
 
-    #[cfg(test)]
-    fn destroy_window(&mut self, _native_id: WindowId) {}
+    pub fn resize(
+        &mut self,
+        handle: WindowHandle,
+        width: u32,
+        height: u32,
+    ) -> Result<(), Box<dyn Error>> {
+        self.resolve_mut(handle)
+            .map_err(|error| Box::new(error) as Box<dyn Error>)?
+            .resize(width, height)
+    }
+
+    pub fn redraw(&mut self, handle: WindowHandle) -> Result<(), Box<dyn Error>> {
+        self.resolve_mut(handle)
+            .map_err(|error| Box::new(error) as Box<dyn Error>)?
+            .redraw()
+    }
+
+    fn resolve(&self, handle: WindowHandle) -> Result<&AppWindow, AppError> {
+        self.windows
+            .get(handle.index)
+            .filter(|window| window.is_live() && window.generation == handle.generation)
+            .ok_or(AppError::StaleWindowHandle)
+    }
+
+    fn resolve_mut(&mut self, handle: WindowHandle) -> Result<&mut AppWindow, AppError> {
+        self.windows
+            .get_mut(handle.index)
+            .filter(|window| window.is_live() && window.generation == handle.generation)
+            .ok_or(AppError::StaleWindowHandle)
+    }
+
+    fn destroy_window(&mut self, native_id: WindowId) -> bool {
+        let Some(index) = self.find_window_index(native_id) else {
+            return self.active_window_count() == 0;
+        };
+        self.windows[index].destroy();
+        self.active_window_count() == 0
+    }
 
     pub fn mount(
         &mut self,
@@ -166,8 +199,8 @@ impl App {
         let window = self
             .windows
             .get_mut(handle.index)
-            .filter(|window| window.id.is_some() && window.generation == handle.generation)
-            .ok_or(AppError::InvalidWindowHandle)?;
+            .filter(|window| window.is_live() && window.generation == handle.generation)
+            .ok_or(AppError::StaleWindowHandle)?;
         window.mount(root);
         Ok(())
     }
@@ -186,8 +219,38 @@ impl App {
     fn active_window_count(&self) -> usize {
         self.windows
             .iter()
-            .filter(|window| window.id.is_some())
+            .filter(|window| window.is_active())
             .count()
+    }
+
+    fn handle_window_event(
+        &mut self,
+        window_id: WindowId,
+        event: WindowEvent,
+    ) -> Result<bool, Box<dyn Error>> {
+        let Some(index) = self.find_window_index(window_id) else {
+            return Ok(false);
+        };
+        if !self.windows[index].is_live() {
+            if matches!(event, WindowEvent::Destroyed) {
+                return Ok(self.destroy_window(window_id));
+            }
+            return Ok(false);
+        }
+        match event {
+            WindowEvent::Resized(size) => {
+                self.windows[index].resize(size.width, size.height)?;
+            }
+            WindowEvent::RedrawRequested => {
+                self.windows[index].redraw()?;
+            }
+            WindowEvent::CloseRequested => {
+                self.windows[index].begin_close();
+            }
+            WindowEvent::Destroyed => return Ok(self.destroy_window(window_id)),
+            _ => {}
+        }
+        Ok(false)
     }
 }
 
@@ -208,30 +271,10 @@ impl ApplicationHandler<EventLoopAttributes> for App {
         window_id: WindowId,
         event: WindowEvent,
     ) {
-        let Some(index) = self.find_window_index(window_id) else {
-            return;
-        };
-        match event {
-            WindowEvent::Resized(size) => {
-                if let Err(error) = self.windows[index].resize(size.width, size.height) {
-                    self.fail(event_loop, error);
-                }
-            }
-            WindowEvent::RedrawRequested => {
-                if let Err(error) = self.windows[index].redraw() {
-                    self.fail(event_loop, error);
-                }
-            }
-            WindowEvent::CloseRequested => {
-                self.windows[index].render_surface = None;
-            }
-            WindowEvent::Destroyed => {
-                self.windows[index].id = None;
-                if self.active_window_count() == 0 {
-                    event_loop.exit();
-                }
-            }
-            _ => {}
+        match self.handle_window_event(window_id, event) {
+            Ok(true) => event_loop.exit(),
+            Ok(false) => {}
+            Err(error) => self.fail(event_loop, error),
         }
     }
 
