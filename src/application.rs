@@ -115,6 +115,13 @@ impl App {
         event_loop: &ActiveEventLoop,
     ) -> Result<WindowHandle, AppError> {
         let surface = (self.surface_factory)(event_loop).map_err(AppError::SurfaceCreation)?;
+        self.insert_surface(surface)
+    }
+
+    fn insert_surface(
+        &mut self,
+        surface: Box<dyn RenderSurface>,
+    ) -> Result<WindowHandle, AppError> {
         let native_id = surface.window_id();
 
         if let Some((index, vacant)) = self
@@ -139,6 +146,17 @@ impl App {
             generation: 1,
         })
     }
+
+    pub fn close(&mut self, handle: WindowHandle) -> Result<(), AppError> {
+        self.windows
+            .get(handle.index)
+            .filter(|window| window.id.is_some() && window.generation == handle.generation)
+            .ok_or(AppError::InvalidWindowHandle)?;
+        Ok(())
+    }
+
+    #[cfg(test)]
+    fn destroy_window(&mut self, _native_id: WindowId) {}
 
     pub fn mount(
         &mut self,
@@ -218,4 +236,97 @@ impl ApplicationHandler<EventLoopAttributes> for App {
     }
 
     fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::abstraction::Renderer;
+    use crate::{Color, Length, ScaleScope};
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    #[derive(Default)]
+    struct Counts {
+        draws: Cell<usize>,
+        presents: Cell<usize>,
+    }
+
+    struct FakeSurface {
+        id: WindowId,
+        counts: Rc<Counts>,
+    }
+
+    impl Renderer for FakeSurface {
+        fn draw_rectangle(
+            &mut self,
+            _scale: ScaleScope,
+            _x: Length<f32>,
+            _y: Length<f32>,
+            _width: Length<f32>,
+            _height: Length<f32>,
+            _fill: Color,
+        ) {
+            self.counts.draws.set(self.counts.draws.get() + 1);
+        }
+
+        fn translate(&mut self, _scale: ScaleScope, _x: Length<f32>, _y: Length<f32>) {}
+    }
+
+    impl RenderSurface for FakeSurface {
+        fn create(_event_loop: &ActiveEventLoop) -> Result<Box<Self>, Box<dyn Error>> {
+            unreachable!()
+        }
+
+        fn window_id(&self) -> WindowId {
+            self.id
+        }
+
+        fn drawable_size(&self) -> (u32, u32) {
+            (480, 320)
+        }
+
+        fn start_rendering(&mut self) {}
+
+        fn renderer(&mut self) -> &mut dyn Renderer {
+            self
+        }
+
+        fn finish_rendering(&mut self) -> Result<(), Box<dyn Error>> {
+            self.counts.presents.set(self.counts.presents.get() + 1);
+            Ok(())
+        }
+    }
+
+    fn test_app() -> App {
+        App::new(|_| unreachable!())
+    }
+
+    #[test]
+    fn stale_handle_cannot_reach_reused_slot() {
+        let id = WindowId::dummy();
+        let original_counts = Rc::new(Counts::default());
+        let replacement_counts = Rc::new(Counts::default());
+        let mut app = test_app();
+        let original = app
+            .insert_surface(Box::new(FakeSurface {
+                id,
+                counts: original_counts,
+            }))
+            .unwrap();
+        app.close(original).unwrap();
+        app.destroy_window(id);
+        let replacement = app
+            .insert_surface(Box::new(FakeSurface {
+                id,
+                counts: replacement_counts.clone(),
+            }))
+            .unwrap();
+
+        assert_eq!(replacement.index, original.index);
+        assert_ne!(replacement.generation, original.generation);
+        assert!(app.close(original).is_err());
+        assert_eq!(replacement_counts.draws.get(), 0);
+        assert_eq!(replacement_counts.presents.get(), 0);
+    }
 }
