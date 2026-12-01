@@ -146,6 +146,9 @@ mod tests {
         draw: Cell<usize>,
         present: Cell<usize>,
         redraw_requests: Cell<usize>,
+        resize: Cell<usize>,
+        resized_width: Cell<u32>,
+        resized_height: Cell<u32>,
         drops: Cell<usize>,
     }
 
@@ -208,6 +211,13 @@ mod tests {
             self.0.redraw_requests.set(self.0.redraw_requests.get() + 1);
         }
 
+        fn resize(&mut self, width: u32, height: u32) -> Result<(), Box<dyn std::error::Error>> {
+            self.0.resize.set(self.0.resize.get() + 1);
+            self.0.resized_width.set(width);
+            self.0.resized_height.set(height);
+            Ok(())
+        }
+
         fn start_rendering(&mut self) {}
 
         fn renderer(&mut self) -> &mut dyn Renderer {
@@ -234,5 +244,25 @@ mod tests {
         assert_eq!(counts.draw.get(), 2);
         assert_eq!(counts.present.get(), 2);
         assert_eq!(counts.drops.get(), 0);
+    }
+
+    #[test]
+    fn non_square_resize_reuses_root() {
+        let counts = Rc::new(Counts::default());
+        let surface = Box::new(FakeSurface(counts.clone()));
+        let mut window = AppWindow::new(Some(surface.window_id()), Some(surface), 1);
+        window.mount(Box::new(FakeRoot(counts.clone())));
+        window.resize(320, 480).unwrap();
+        window.redraw().unwrap();
+
+        assert_eq!(counts.resize.get(), 1);
+        assert_eq!(counts.resized_width.get(), 320);
+        assert_eq!(counts.resized_height.get(), 480);
+        assert_eq!(counts.arrange.get(), 2);
+        assert_eq!(counts.redraw_requests.get(), 2);
+        assert_eq!(counts.draw.get(), 1);
+        assert_eq!(counts.present.get(), 1);
+        assert_eq!(counts.drops.get(), 0);
+        assert_eq!(window.window_size_in_pixels(), Size::new_pixels(320, 480));
     }
 }
