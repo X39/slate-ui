@@ -41,3 +41,76 @@ fn namespaces_select_factories_and_restore_shadowed_bindings() {
         ["urn:a", "urn:b", "urn:b", "urn:a", "urn:a&b", "urn:a"]
     );
 }
+
+fn fixture_context() -> SlateContext {
+    let mut registry = SlateContext::new();
+    registry.register_factory("", "A", |e| {
+        let _ = e.take_property("", "label");
+        Ok(Box::new(ScrollBar::new()))
+    });
+    registry
+}
+
+#[test]
+fn whole_document_errors_locate_token_or_eof() {
+    let registry = fixture_context();
+    for (xml, line, column, construct) in [
+        ("<A/><A/>", 1, 6, "A"),
+        ("<A/>\r\n<", 2, 2, "EOF"),
+        ("<A/>\n<next", 2, 6, "EOF"),
+        ("<A>", 1, 4, "EOF"),
+        ("<A>\r\n</Other>", 2, 3, "Other"),
+        ("<A label='é'\r\n broken/>", 2, 2, "broken"),
+        ("<!--é--><A/> junk", 1, 14, "junk"),
+    ] {
+        let err = registry
+            .load("source", xml)
+            .err()
+            .unwrap_or_else(|| panic!("accepted {:?}", xml));
+        assert_eq!(
+            (
+                err.source_name.as_str(),
+                err.line,
+                err.column,
+                err.construct.as_str()
+            ),
+            ("source", line, column, construct),
+            "{}",
+            xml
+        );
+    }
+}
+
+#[test]
+fn accepts_only_supported_declarations_and_nodes() {
+    let registry = fixture_context();
+    registry.load("ok", "<?xml version='1.0' encoding='utf-8' standalone='yes'?>\n<!-- before --><A></A><!-- after -->").unwrap();
+    for xml in [
+        "",
+        "  ",
+        "<?xml?><A/>",
+        "<?xml encoding='UTF-8'?><A/>",
+        "<?xml version='1.1'?><A/>",
+        "<?xml version='1.0' encoding='ASCII'?><A/>",
+        "<?xml version='1.0' standalone='maybe'?><A/>",
+        "<?xml version='1.0' standalone='yes' encoding='UTF-8'?><A/>",
+        "<A/><?xml version='1.0'?>",
+        "<!DOCTYPE A><A/>",
+        "<A><![CDATA[bad]]></A>",
+        "<?other?><A/>",
+        "<!--a--b--><A/>",
+        "<A label='unterminated/>",
+        "<A label='b'other='x'/>",
+        "<A label='<raw'/>",
+        "<A>]]></A>",
+        "<A/>&#32;",
+        "<A/>\u{1}",
+        "<:A/>",
+        "<A:a:b/>",
+        "<1A/>",
+        "<A/ >",
+        "< A/>",
+    ] {
+        assert!(registry.load("bad", xml).is_err(), "accepted {:?}", xml);
+    }
+}

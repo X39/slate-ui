@@ -1,3 +1,4 @@
+mod syntax;
 use crate::abstraction::ContextRegisterable;
 use crate::abstraction::{Component, DeclarativeComponent};
 use crate::components::ScrollBar;
@@ -232,6 +233,11 @@ impl SlateContext {
     }
 
     fn parse(&self, xml: &str) -> Result<Box<dyn Component>, ConstructionError> {
+        if let Some((at, c)) = xml.char_indices().find(|&(_, c)| !syntax::legal_char(c)) {
+            return Err(
+                Token::new(&format!("U+{:04X}", c as u32), at).error("illegal XML character")
+            );
+        }
         let mut reader = fast_xml::Reader::from_str(xml);
         reader.trim_text(false).check_comments(true);
         let mut events = Vec::new();
@@ -242,12 +248,30 @@ impl SlateContext {
             let start = reader.buffer_position();
             let (namespace, event) = reader
                 .read_namespaced_event(&mut events, &mut namespaces)
-                .map_err(|e| Token::new("XML", start).error(e.to_string()))?;
+                .map_err(|error| {
+                    let tail = &xml[start..];
+                    if let Some(end) = tail.strip_prefix("</") {
+                        let name = end.split(|c| xml_space(c) || c == '>').next().unwrap_or("");
+                        Token::new(name, start + 2).error(error.to_string())
+                    } else if !tail.contains('>')
+                        || matches!(error, fast_xml::Error::UnexpectedEof(_))
+                    {
+                        Token::new("EOF", xml.len()).error("unterminated XML construct")
+                    } else {
+                        Token::new("XML", start).error(error.to_string())
+                    }
+                })?;
+            let end = reader.buffer_position().min(xml.len());
+            let raw = xml.get(start..end).unwrap_or("");
             let empty = matches!(event, Event::Empty(_));
             match event {
                 Event::Start(tag) | Event::Empty(tag) => {
                     let spelling = std::str::from_utf8(tag.name()).expect("source is UTF-8");
                     let token = Token::new(spelling, start + 1);
+                    if !raw.ends_with('>') {
+                        return Err(Token::new("EOF", xml.len()).error("unterminated element"));
+                    }
+                    syntax::check_name(&token)?;
                     if root.is_some() {
                         return Err(token.error("expected a single document element"));
                     }
@@ -259,21 +283,21 @@ impl SlateContext {
                         )));
                     }
                     let mut properties = Vec::new();
-                    for attribute in tag.attributes() {
-                        let attribute = attribute.map_err(|e| token.error(e.to_string()))?;
-                        let key = std::str::from_utf8(attribute.key).expect("source is UTF-8");
-                        if key == "xmlns" || key.starts_with("xmlns:") {
+                    let tail_end = end - if empty { 2 } else { 1 };
+                    let tail_start = start + 1 + spelling.len();
+                    let tail = xml
+                        .get(tail_start..tail_end)
+                        .ok_or_else(|| token.error("invalid element delimiters"))?;
+                    for attr in syntax::attributes(tail, tail_end)? {
+                        let value = syntax::decode(attr.raw, &attr.token)?;
+                        if attr.key == "xmlns" || attr.key.starts_with("xmlns:") {
                             continue;
                         }
-                        let offset = attribute.key.as_ptr() as usize - tag.as_ptr() as usize;
-                        let token = Token::new(key, start + 1 + offset);
-                        let (uri, _) = reader.attribute_namespace(attribute.key, &namespaces);
+                        let (uri, _) = reader.attribute_namespace(attr.key.as_bytes(), &namespaces);
                         properties.push(Property {
-                            name: expanded(&token, uri)?,
-                            value: attribute
-                                .unescape_and_decode_value(&reader)
-                                .map_err(|e| token.error(e.to_string()))?,
-                            token,
+                            name: expanded(&attr.token, uri)?,
+                            value,
+                            token: attr.token,
                         });
                     }
                     stack.push(Element {
@@ -287,22 +311,33 @@ impl SlateContext {
                         continue;
                     }
                 }
-                Event::End(_) => {}
+                Event::End(_) => {
+                    if !raw.ends_with('>') {
+                        return Err(Token::new("EOF", xml.len()).error("unterminated closing tag"));
+                    }
+                }
                 Event::Text(text) => {
-                    let value = text
-                        .unescape_and_decode(&reader)
-                        .map_err(|e| Token::new("text", start).error(e.to_string()))?;
-                    if !value.chars().all(xml_space) {
-                        let token = Token::new("text", start);
+                    let raw_text = std::str::from_utf8(&text).expect("source is UTF-8");
+                    let word = raw_text.trim_start_matches(xml_space);
+                    let token = Token::new(
+                        word.split(xml_space).next().unwrap_or("text"),
+                        start + raw_text.len() - word.len(),
+                    );
+                    if raw_text.contains("]]>") {
+                        return Err(token.error("unexpected ']]>' in text"));
+                    }
+                    if !word.is_empty() {
                         let frame = stack
                             .last_mut()
                             .ok_or_else(|| token.error("text outside document element"))?;
+                        let value = syntax::decode(raw_text, &token)?;
                         frame.content.push(Content::Text(token, value));
                     }
                     events.clear();
                     continue;
                 }
-                Event::Decl(_) if start == 0 => {
+                Event::Decl(_) if start == 0 && raw.starts_with("<?xml") && raw.ends_with("?>") => {
+                    syntax::declaration(raw)?;
                     events.clear();
                     continue;
                 }
@@ -312,12 +347,26 @@ impl SlateContext {
                 }
                 Event::Eof => {
                     let eof = Token::new("EOF", xml.len());
+                    if start < xml.len() {
+                        return Err(eof.error("unterminated markup"));
+                    }
                     if let Some(frame) = stack.last() {
                         return Err(eof.error(format!("unclosed {}", frame.token.spelling)));
                     }
                     return root.ok_or_else(|| eof.error("missing document element"));
                 }
-                _ => return Err(Token::new("XML", start).error("unsupported XML construct")),
+                event => {
+                    let kind = match event {
+                        Event::Decl(_) => "XML declaration",
+                        Event::CData(_) => "CDATA",
+                        Event::DocType(_) => "DOCTYPE",
+                        Event::PI(_) => "processing instruction",
+                        _ => "XML",
+                    };
+                    return Err(
+                        Token::new(kind, start).error("unsupported or misplaced XML construct")
+                    );
+                }
             }
             let mut element = stack
                 .pop()
