@@ -1,7 +1,7 @@
 ---
 phase: "02"
 slug: static-sxml-view
-status: checker-approved
+status: approved
 shadcn_initialized: false
 preset: none
 created: "2026-12-01"
@@ -111,4 +111,4 @@ Use a recording renderer to assert the two exact literal values and positions in
 - [x] Dimension 6 Registry Safety
 - [x] Dimension 7 Inventory Provenance
 
-The UI checker approved all seven dimensions. The visible-element inventory awaits user confirmation.
+The UI checker approved all seven dimensions. The user approved the visible-element inventory and requested implementation.
