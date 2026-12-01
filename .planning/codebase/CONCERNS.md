@@ -1,0 +1,19 @@
+---
+last_mapped_commit: 66561293781f0af24fea5203650ea4d5b7f68563
+last_mapped_at: 2026-12-01
+---
+# Engineering concerns
+
+These are source observations and suggested verification cases for the first working SXML example.
+
+| Area | Observed behavior | Verification case |
+|---|---|---|
+| Startup and content | Successful window creation is followed by `AppWindow::set_window_content`, which calls `todo!()`. `src/main.rs` also uses `expect` on logger initialization and application errors. | Launch the public-trait sample, attach its SXML root, and present a frame. A failed initialization should tell the caller which operation failed. |
+| SXML input | `SlateContext::create` is a stub. `SlateXmlParser::parse_element` panics on XML declarations (present in both samples), attribute errors, illegal text/children and EOF. It ignores empty elements, which the samples use for controls. The samples spell the default namespace differently. See `src/sxml/parser.rs` and `src/samples/`. | Parse the canonical sample, including namespaces and empty elements. Exercise malformed markup, unregistered names, unsupported children and bad properties. Check for an actionable diagnostic and safe cleanup. |
+| Window lifetime | `App::set_window_content` indexes by slot without validating generation. An old ID could address a replacement window. Closing drops a surface, but `about_to_wait` still renders every slot and `AppWindow::render` unwraps the surface. An unknown native ID exits the application. See `src/application.rs` and `src/window.rs`. | Close one of two windows, reuse its slot, then deliver a late event or use the old handle. Its sibling and replacement should retain their own content. |
+| Backend failure | The active Skia/GL path returns errors for several initialization failures but unwraps an empty configuration selection, zero initial dimensions and buffer swaps. Frame completion has no error return. The context is made current during creation. See `src/abstraction.rs` and `src/renderers/skia/renderer.rs`. | Simulate unavailable configuration, a zero-sized surface and failed presentation. Alternate frames on two surfaces and check that each frame reaches its intended window. |
+| Size and geometry | `AppWindow::scale_scope` reverses width and height, and `window_size_in_pixels` uses width twice. Resize only updates bookkeeping. `ScrollBar::arrange` divides by its value range, whose default is zero. Scale conversions divide by the axis extent or scaling factor. See `src/window.rs`, `src/application.rs`, `src/components/scrollbar.rs` and `src/data/scale_scope.rs`. | Exercise a non-square window, unequal axis scales, minimize/restore, and a zero-range scrollbar. Check drawing extents and inspect emitted geometry for invalid values. |
+| MVVM and API usability | The binary keeps its modules private. There is no working button, text visual, observable property, binding resolver or command connection. The scrollbar's factory and child/text methods are stubs. See `src/abstraction.rs`, `src/components.rs`, `src/components/scrollbar.rs` and `src/samples/`. | Build an example as a consumer of the public API. A user action should change a view-model value and its bound text. Test the same view model independently of a native window. |
+| Redraw cost | `App::about_to_wait` renders all slots. `AppWindow::render` reconstructs and lays out four controls for each call. There is no idle/dirty distinction or measurement of frame work. See `src/application.rs` and `src/window.rs`. | Count frames and layout passes in an idle window and after one property change. Use these observations to decide where additional optimization helps. |
+
+The existing GitHub workflow builds and runs tests on Linux. The inline tests in `src/color.rs` cover color conversion and channels. The native lifecycle, SXML and binding cases above need their own evidence.

@@ -1,0 +1,77 @@
+# Roadmap: Slate UI
+
+## v0.1 — Working SXML example
+
+An application author first mounts a Rust component using the library's public traits. The same example then loads its view from SXML and binds it to a counter. The final phase verifies that a new user can run the example, trace a button press to the Rust state change, and diagnose errors.
+
+## Phases
+
+- [ ] **Phase 1: Retained Component Host** - Mount and retain a programmatic component tree through public layout and rendering contracts in a resilient desktop window.
+- [ ] **Phase 2: Static SXML View** - Load the sample's static component tree from validated SXML with actionable, non-destructive errors.
+- [ ] **Phase 3: Bound Counter Interaction** - Bind typed Rust state and a command to the SXML counter without reparsing or remounting the view.
+- [ ] **Phase 4: Consumer Example and Reliability** - Prove an external crate can follow the documented path and recover from supported failures without unwinding.
+
+## Phase Details
+
+### Phase 1: Retained Component Host
+**Goal**: A Rust-authored component tree can be tested headlessly and retained as the live root of a safe single-window desktop host.
+**Mode:** mvp
+**Depends on**: Nothing
+**Requirements**: API-01, API-02, WIN-01, WIN-02, WIN-03
+**Success Criteria** (what must be TRUE):
+  1. An example target outside the library implements a component using only the public traits it needs. Its headless test verifies measure, arrange, nested draw order, and rendered primitives through a recording renderer.
+  2. A desktop application can mount its programmatic root, see it on the Skia surface, and keep the same root across redraws and a non-square resize.
+  3. Closing a window or delivering a late event cannot corrupt live content, and a stale public handle cannot address a replacement window that reuses its slot.
+  4. A recoverable surface creation or presentation failure identifies the failed operation and leaves the caller in a documented state.
+  5. Minimizing to zero drawable size and restoring has defined behavior and returns the sample to a usable rendered state.
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 2: Static SXML View
+**Goal**: A developer can express and safely replace the sample's static component tree in SXML, including an application-defined Rust component.
+**Mode:** mvp
+**Depends on**: Phase 1
+**Requirements**: SXML-01, SXML-02, SXML-03
+**Success Criteria** (what must be TRUE):
+  1. A document with an XML declaration, declared namespace, container, nested elements, self-closing elements, and literal attributes loads and displays its text in document order.
+  2. SXML can resolve a registered application-defined Rust component by namespace and local name and mount it within the visible sample.
+  3. Malformed XML, unknown elements or attributes, and invalid property values return diagnostics that identify the source location and offending construct.
+  4. Loading a broken replacement leaves the previously mounted view visible and usable.
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 3: Bound Counter Interaction
+**Goal**: The SXML counter observes typed Rust state and invokes its command through public MVVM contracts while retaining the mounted view.
+**Mode:** mvp
+**Depends on**: Phase 2
+**Requirements**: MVVM-01, MVVM-02, MVVM-03, MVVM-04, PERF-01
+**Success Criteria** (what must be TRUE):
+  1. A view-model author can expose and exercise the typed counter property and increment command in a plain Rust unit test with no UI or backend handles.
+  2. The SXML text shows the initial property value and reflects a later model-originated change without application code setting label text or remounting the view.
+  3. One button activation invokes the bound command exactly once, and the resulting property change updates the visible text through the same binding.
+  4. A missing property, missing command, or incompatible binding produces a diagnostic that names both the member and target in the view.
+  5. A repeatable check shows that idle time starts no frames and a property change updates the retained view without reparsing the document or rebuilding its root, while recording the resulting layout or draw counts.
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 4: Consumer Example and Reliability
+**Goal**: A Rust developer can consume Slate UI from outside the library, run and understand the counter example, and receive documented outcomes for recoverable failures.
+**Mode:** mvp
+**Depends on**: Phase 3
+**Requirements**: USE-01, REL-01
+**Success Criteria** (what must be TRUE):
+  1. The finished counter runs from the documented example command using the same public component API exercised in Phase 1.
+  2. A developer can follow the repository instructions from the existing checkout, run the counter, and trace the SXML declaration, public trait implementation, command, and changing Rust value.
+  3. Regression checks cover invalid documents, binding failures, unavailable surfaces, and stale window state on the supported example path, with recoverable cases returning documented outcomes without unwinding.
+  4. Any remaining reachable panic assumption on the supported path is recorded with its boundary and reason so a consumer can distinguish it from a recoverable failure.
+**Plans**: TBD
+**UI hint**: yes
+
+## Progress
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Retained Component Host | 0/TBD | Not started | - |
+| 2. Static SXML View | 0/TBD | Not started | - |
+| 3. Bound Counter Interaction | 0/TBD | Not started | - |
+| 4. Consumer Example and Reliability | 0/TBD | Not started | - |
