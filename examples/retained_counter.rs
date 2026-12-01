@@ -2,6 +2,10 @@
 mod model;
 #[path = "retained_counter/caption.rs"]
 mod caption;
+#[path = "retained_counter/view.rs"]
+mod view;
+use view::*;
+#[cfg(test)]
 use caption::Caption;
 use slate_ui::components::{TextBlock, TextMetrics, LABEL_LINE_HEIGHT};
 use slate_ui::sxml::parser::SlateContext;
@@ -79,310 +83,6 @@ impl Renderer for RecordingRenderer {
         let y: f32 = scale.to_pixels_vertical(y);
         self.offset_x += x;
         self.offset_y += y;
-    }
-}
-
-fn logical_size(size: Size<f32>, scale: ScaleScope) -> (f32, f32) {
-    (
-        scale.to_units_horizontal(size.width),
-        scale.to_units_vertical(size.height),
-    )
-}
-
-fn draw_rect(
-    renderer: &mut dyn Renderer,
-    scale: ScaleScope,
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-    color: Color,
-) {
-    if width > 0.0 && height > 0.0 {
-        renderer.draw_rectangle(
-            scale,
-            Length::Units(x),
-            Length::Units(y),
-            Length::Units(width),
-            Length::Units(height),
-            color,
-        );
-    }
-}
-
-#[derive(Default)]
-struct Zero {
-    #[cfg(test)]
-    measured: std::rc::Rc<std::cell::Cell<Option<Size<f32>>>>,
-    width: f32,
-    height: f32,
-    stroke: f32,
-}
-
-impl Component for Zero {
-    fn measure(&self, available: Size<f32>, scale: ScaleScope) -> Size<f32> {
-        #[cfg(test)]
-        self.measured.set(Some(available));
-        let (width, height) = logical_size(available, scale);
-        let factor = f32::min(1.0, f32::min(width / 48.0, height / 64.0)).max(0.0);
-        Size::new_units(48.0 * factor, 64.0 * factor)
-    }
-
-    fn arrange(&mut self, given: Size<f32>, scale: ScaleScope) -> Size<f32> {
-        let measured = self.measure(given, scale);
-        (self.width, self.height) = logical_size(measured, scale);
-        self.stroke = 8.0 * (self.width / 48.0);
-        measured
-    }
-
-    fn render(&self, renderer: &mut dyn Renderer, scale: ScaleScope) {
-        let accent = Color::from_rgb(0x26, 0x3b, 0x50);
-        draw_rect(renderer, scale, 0.0, 0.0, self.width, self.stroke, accent);
-        draw_rect(
-            renderer,
-            scale,
-            0.0,
-            self.stroke,
-            self.stroke,
-            self.height - self.stroke * 2.0,
-            accent,
-        );
-        draw_rect(
-            renderer,
-            scale,
-            self.width - self.stroke,
-            self.stroke,
-            self.stroke,
-            self.height - self.stroke * 2.0,
-            accent,
-        );
-        draw_rect(
-            renderer,
-            scale,
-            0.0,
-            self.height - self.stroke,
-            self.width,
-            self.stroke,
-            accent,
-        );
-    }
-}
-
-struct Panel {
-    width: f32,
-    height: f32,
-    zero_x: f32,
-    zero_y: f32,
-    zero: Box<dyn Component>,
-    caption: Box<dyn Component>,
-}
-
-impl Component for Panel {
-    fn measure(&self, available: Size<f32>, scale: ScaleScope) -> Size<f32> {
-        let (width, height) = logical_size(available, scale);
-        self.caption.measure(
-            Size::new_units((width - 16.0).max(0.0), LABEL_LINE_HEIGHT),
-            scale,
-        );
-        self.zero.measure(
-            Size::new_units((width - 8.0).max(0.0), (height - 8.0).max(0.0)),
-            scale,
-        );
-        available
-    }
-
-    fn arrange(&mut self, given: Size<f32>, scale: ScaleScope) -> Size<f32> {
-        (self.width, self.height) = logical_size(given, scale);
-        let inner_width = (self.width - 8.0).max(0.0);
-        let inner_height = (self.height - 8.0).max(0.0);
-        let zero_size = self
-            .zero
-            .arrange(Size::new_units(inner_width, inner_height), scale);
-        let (zero_width, zero_height) = logical_size(zero_size, scale);
-        self.zero_x = 4.0 + (inner_width - zero_width) / 2.0;
-        self.zero_y = 4.0 + (inner_height - zero_height) / 2.0;
-        let space = (self.zero_y - 8.0 - 16.0).max(0.0);
-        self.caption
-            .arrange(Size::new_units((self.width - 16.0).max(0.0), space), scale);
-        given
-    }
-
-    fn render(&self, renderer: &mut dyn Renderer, scale: ScaleScope) {
-        draw_rect(
-            renderer,
-            scale,
-            0.0,
-            0.0,
-            self.width,
-            self.height,
-            Color::LIGHT_GRAY,
-        );
-        renderer.translate(scale, Length::Units(8.0), Length::Units(16.0));
-        self.caption.render(renderer, scale);
-        renderer.translate(scale, Length::Units(-8.0), Length::Units(-16.0));
-        renderer.translate(
-            scale,
-            Length::Units(self.zero_x),
-            Length::Units(self.zero_y),
-        );
-        self.zero.render(renderer, scale);
-        renderer.translate(
-            scale,
-            Length::Units(-self.zero_x),
-            Length::Units(-self.zero_y),
-        );
-
-        let accent = Color::from_rgb(0x26, 0x3b, 0x50);
-        let outline = f32::min(4.0, f32::min(self.width, self.height) / 2.0).max(0.0);
-        draw_rect(renderer, scale, 0.0, 0.0, self.width, outline, accent);
-        draw_rect(
-            renderer,
-            scale,
-            0.0,
-            outline,
-            outline,
-            self.height - outline * 2.0,
-            accent,
-        );
-        draw_rect(
-            renderer,
-            scale,
-            self.width - outline,
-            outline,
-            outline,
-            self.height - outline * 2.0,
-            accent,
-        );
-        draw_rect(
-            renderer,
-            scale,
-            0.0,
-            self.height - outline,
-            self.width,
-            outline,
-            accent,
-        );
-    }
-}
-
-struct CounterRoot {
-    width: f32,
-    height: f32,
-    panel_x: f32,
-    panel_y: f32,
-    panel: Panel,
-}
-
-const COUNTER_DOCUMENT: &str = include_str!("counter.sxml");
-const APP_NAMESPACE: &str = "urn:slate-ui:counter";
-
-impl CounterRoot {
-    fn new(caption: Box<dyn Component>, zero: Box<dyn Component>) -> Self {
-        Self {
-            width: 0.0,
-            height: 0.0,
-            panel_x: 0.0,
-            panel_y: 0.0,
-            panel: Panel {
-                width: 0.0,
-                height: 0.0,
-                zero_x: 0.0,
-                zero_y: 0.0,
-                caption,
-                zero,
-            },
-        }
-    }
-}
-
-fn register_view(context: &mut SlateContext) {
-    context.register_factory(APP_NAMESPACE, "Caption", |element| {
-        let mut words = Vec::new();
-        for child in element.take_children()? {
-            if child.name.namespace != SLATE_NAMESPACE || child.name.local != "TextBlock" {
-                return Err(child.token.error("expected a TextBlock caption child"));
-            }
-            words.push(child.into_component());
-        }
-        Ok(Box::new(Caption::new(words)))
-    });
-    context.register_factory(APP_NAMESPACE, "CounterView", |element| {
-        let mut children = element.take_children()?.into_iter();
-        let caption = children
-            .next()
-            .ok_or_else(|| element.token.error("expected a Caption child"))?;
-        if caption.name.namespace != APP_NAMESPACE || caption.name.local != "Caption" {
-            return Err(caption.token.error("expected a Caption child"));
-        }
-        let zero = children
-            .next()
-            .ok_or_else(|| element.token.error("expected a Zero child"))?;
-        if zero.name.namespace != APP_NAMESPACE || zero.name.local != "Zero" {
-            return Err(zero.token.error("expected a Zero child"));
-        }
-        if let Some(extra) = children.next() {
-            return Err(extra.token.error("unexpected child after Zero"));
-        }
-        Ok(Box::new(CounterRoot::new(
-            caption.into_component(),
-            zero.into_component(),
-        )))
-    });
-}
-
-fn counter_context(metrics: Rc<dyn TextMetrics>) -> SlateContext {
-    let mut context = SlateContext::new();
-    TextBlock::register(&mut context, metrics);
-    register_view(&mut context);
-    context.register_factory(APP_NAMESPACE, "Zero", |_| Ok(Box::new(Zero::default())));
-    context
-}
-
-impl Component for CounterRoot {
-    fn measure(&self, available: Size<f32>, scale: ScaleScope) -> Size<f32> {
-        let (width, height) = logical_size(available, scale);
-        self.panel.measure(
-            Size::new_units(
-                f32::min(320.0, (width - 48.0).max(0.0)),
-                f32::min(160.0, (height - 48.0).max(0.0)),
-            ),
-            scale,
-        );
-        available
-    }
-
-    fn arrange(&mut self, given: Size<f32>, scale: ScaleScope) -> Size<f32> {
-        (self.width, self.height) = logical_size(given, scale);
-        let panel_width = f32::min(320.0, (self.width - 48.0).max(0.0));
-        let panel_height = f32::min(160.0, (self.height - 48.0).max(0.0));
-        self.panel_x = (self.width - panel_width) / 2.0;
-        self.panel_y = (self.height - panel_height) / 2.0;
-        self.panel
-            .arrange(Size::new_units(panel_width, panel_height), scale);
-        given
-    }
-
-    fn render(&self, renderer: &mut dyn Renderer, scale: ScaleScope) {
-        draw_rect(
-            renderer,
-            scale,
-            0.0,
-            0.0,
-            self.width,
-            self.height,
-            Color::WHITE,
-        );
-        renderer.translate(
-            scale,
-            Length::Units(self.panel_x),
-            Length::Units(self.panel_y),
-        );
-        self.panel.render(renderer, scale);
-        renderer.translate(
-            scale,
-            Length::Units(-self.panel_x),
-            Length::Units(-self.panel_y),
-        );
     }
 }
 
@@ -733,6 +433,21 @@ mod bound_tests {
     fn pointer_bound_view() {
         let model=CounterModel::new();
         let view=counter_context(Rc::new(Metrics)).load_bound("bound",&bound_source(),&model);
-        assert!(view.is_ok(), "registered bound view should build: {:?}", view.err());
+        let mut root=view.unwrap().root;
+        let scale=ScaleScope::new(480,320,1.,1.);
+        let size=Size::new_units(480.,320.);
+        root.arrange(size,scale);
+        let mut frame=RecordingRenderer::default();
+        root.render(&mut frame,scale);
+        assert!(frame.words.iter().any(|w| w.text=="Increment counter"));
+        assert_eq!(model.value.get(),0);
+        assert!(root.pointer(slate_ui::PointerEvent::PrimaryDown(200.,200.)));
+        assert_eq!(model.value.get(),0);
+        assert!(root.pointer(slate_ui::PointerEvent::PrimaryUp(200.,200.)));
+        assert_eq!(model.value.get(),1);
+        root.arrange(size,scale);
+        frame.words.clear();
+        root.render(&mut frame,scale);
+        assert!(frame.words.iter().any(|w| w.text=="1"));
     }
 }

@@ -1,5 +1,6 @@
 mod scrollbar;
-// mod button;
+mod button;
+pub use button::Button;
 
 pub use self::scrollbar::*;
 mod text_block;

@@ -16,4 +16,5 @@ pub mod window;
 
 pub use abstraction::{Component, DeclarativeComponent, Renderer, SurfaceError, SurfaceOperation};
 pub use color::Color;
+pub use abstraction::PointerEvent;
 pub use data::{Length, Rectangle, ScaleScope, Size};
