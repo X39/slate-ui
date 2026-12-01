@@ -160,13 +160,15 @@ impl App {
     ) -> Result<(), Box<dyn Error>> {
         self.resolve_mut(handle)
             .map_err(|error| Box::new(error) as Box<dyn Error>)?
-            .resize(width, height)
+            .resize(width, height)?;
+        Ok(())
     }
 
     pub fn redraw(&mut self, handle: WindowHandle) -> Result<(), Box<dyn Error>> {
         self.resolve_mut(handle)
             .map_err(|error| Box::new(error) as Box<dyn Error>)?
-            .redraw()
+            .redraw()?;
+        Ok(())
     }
 
     fn resolve(&self, handle: WindowHandle) -> Result<&AppWindow, AppError> {

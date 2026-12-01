@@ -1,4 +1,4 @@
-use crate::abstraction::{Component, RenderSurface};
+use crate::abstraction::{Component, RenderSurface, SurfaceError, SurfaceOperation};
 use crate::data::{Length, ScaleScope, Size};
 use crate::sxml::parser::SlateContext;
 use winit::window::WindowId;
@@ -8,6 +8,7 @@ pub(crate) enum WindowState {
     Live,
     Closing,
     Vacant,
+    Failed,
 }
 
 pub struct AppWindow {
@@ -98,7 +99,7 @@ impl AppWindow {
         self.layout_root();
     }
 
-    pub fn resize(&mut self, width: u32, height: u32) -> Result<(), Box<dyn std::error::Error>> {
+    pub fn resize(&mut self, width: u32, height: u32) -> Result<(), SurfaceError> {
         if !self.is_live() {
             return Ok(());
         }
@@ -108,7 +109,9 @@ impl AppWindow {
             return Ok(());
         }
         if let Some(surface) = self.render_surface.as_mut() {
-            surface.resize(width, height)?;
+            surface
+                .resize(width, height)
+                .map_err(|error| SurfaceError::new(SurfaceOperation::ResizeSurface, error))?;
         }
         self.layout_root();
         if let Some(surface) = self.render_surface.as_ref() {
@@ -156,7 +159,7 @@ impl AppWindow {
         }
     }
 
-    pub fn redraw(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+    pub fn redraw(&mut self) -> Result<(), SurfaceError> {
         if !self.is_live() {
             return Ok(());
         }
@@ -169,7 +172,9 @@ impl AppWindow {
         };
         surface.start_rendering();
         root.render(surface.renderer(), scale);
-        surface.finish_rendering()?;
+        surface
+            .finish_rendering()
+            .map_err(|error| SurfaceError::new(SurfaceOperation::PresentFrame, error))?;
         Ok(())
     }
 
@@ -184,6 +189,7 @@ mod tests {
     use crate::abstraction::Renderer;
     use crate::color::Color;
     use std::cell::Cell;
+    use std::fmt::{Display, Formatter};
     use std::rc::Rc;
 
     #[derive(Default)]
@@ -196,6 +202,7 @@ mod tests {
         resized_width: Cell<u32>,
         resized_height: Cell<u32>,
         drops: Cell<usize>,
+        fail_present: Cell<bool>,
     }
 
     struct FakeRoot(Rc<Counts>);
@@ -272,9 +279,23 @@ mod tests {
 
         fn finish_rendering(&mut self) -> Result<(), Box<dyn std::error::Error>> {
             self.0.present.set(self.0.present.get() + 1);
+            if self.0.fail_present.get() {
+                return Err(Box::new(FakeBackendError));
+            }
             Ok(())
         }
     }
+
+    #[derive(Debug)]
+    struct FakeBackendError;
+
+    impl Display for FakeBackendError {
+        fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+            write!(f, "injected backend failure")
+        }
+    }
+
+    impl std::error::Error for FakeBackendError {}
 
     #[test]
     fn retained_root_survives_redraw() {
@@ -310,5 +331,30 @@ mod tests {
         assert_eq!(counts.present.get(), 1);
         assert_eq!(counts.drops.get(), 0);
         assert_eq!(window.window_size_in_pixels(), Size::new_pixels(320, 480));
+    }
+
+    #[test]
+    fn surface_failures_are_terminal_and_diagnostic() {
+        let counts = Rc::new(Counts::default());
+        counts.fail_present.set(true);
+        let surface = Box::new(FakeSurface(counts.clone()));
+        let mut window = AppWindow::new(Some(surface.window_id()), Some(surface), 1);
+        window.mount(Box::new(FakeRoot(counts.clone())));
+
+        let error = window.redraw().unwrap_err();
+        assert_eq!(error.operation(), SurfaceOperation::PresentFrame);
+        assert_eq!(
+            std::error::Error::source(&error).unwrap().to_string(),
+            "injected backend failure"
+        );
+        assert_eq!(
+            error.to_string(),
+            "Couldn't present the frame. injected backend failure. Run the example again to retry."
+        );
+        assert_eq!(counts.drops.get(), 0);
+
+        counts.fail_present.set(false);
+        window.redraw().unwrap();
+        assert_eq!(counts.present.get(), 1);
     }
 }

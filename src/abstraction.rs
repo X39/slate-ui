@@ -2,6 +2,7 @@ use crate::color::Color;
 use crate::data::{Length, Scalable, ScaleScope, Size};
 use crate::sxml::parser::SlateContext;
 use std::error::Error;
+use std::fmt::{Display, Formatter};
 #[cfg(feature = "skia-gl")]
 use winit::event_loop::ActiveEventLoop;
 #[cfg(feature = "skia-gl")]
@@ -27,6 +28,55 @@ pub trait RenderSurface: Renderer {
     fn start_rendering(&mut self);
     fn renderer(&mut self) -> &mut dyn Renderer;
     fn finish_rendering(&mut self) -> Result<(), Box<dyn Error>>;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SurfaceOperation {
+    CreateSurface,
+    ResizeSurface,
+    PresentFrame,
+}
+
+#[derive(Debug)]
+pub struct SurfaceError {
+    operation: SurfaceOperation,
+    cause: Box<dyn Error>,
+}
+
+impl SurfaceError {
+    pub fn new(operation: SurfaceOperation, cause: Box<dyn Error>) -> Self {
+        Self { operation, cause }
+    }
+
+    pub fn operation(&self) -> SurfaceOperation {
+        self.operation
+    }
+}
+
+impl Display for SurfaceError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        match self.operation {
+            SurfaceOperation::CreateSurface => write!(
+                f,
+                "Couldn't create the drawing surface. {}. Run the example again to retry.",
+                self.cause
+            ),
+            SurfaceOperation::ResizeSurface => {
+                write!(f, "Couldn't resize the drawing surface. {}.", self.cause)
+            }
+            SurfaceOperation::PresentFrame => write!(
+                f,
+                "Couldn't present the frame. {}. Run the example again to retry.",
+                self.cause
+            ),
+        }
+    }
+}
+
+impl Error for SurfaceError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        Some(self.cause.as_ref())
+    }
 }
 
 pub trait Renderer {

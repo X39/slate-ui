@@ -12,6 +12,6 @@ pub mod renderers;
 #[cfg(feature = "skia-gl")]
 pub mod window;
 
-pub use abstraction::{Component, DeclarativeComponent, Renderer};
+pub use abstraction::{Component, DeclarativeComponent, Renderer, SurfaceError, SurfaceOperation};
 pub use color::Color;
 pub use data::{Length, Rectangle, ScaleScope, Size};
