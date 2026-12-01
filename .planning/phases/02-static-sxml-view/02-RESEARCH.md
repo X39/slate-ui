@@ -191,7 +191,7 @@ No user decisions are pending. The proposed public factory shape, internal metri
 
 ## Open Questions
 
-Choose the mask tolerance against actual native output and verify the swapped-word negative control. This empirical calibration is part of the E2E implementation task. [VERIFIED: .planning/phases/02-static-sxml-view/02-UI-SPEC.md:92-96]
+RESOLVED — Calibrate the mask tolerance against actual native output and verify blank and swapped-word negative controls in plan 02-04. This empirical calibration is part of the E2E implementation task. [VERIFIED: .planning/phases/02-static-sxml-view/02-UI-SPEC.md:92-96]
 
 ## Sources
 
