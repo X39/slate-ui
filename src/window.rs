@@ -97,11 +97,7 @@ impl AppWindow {
                 }
             })
         };
-        let subscriptions = view
-            .properties
-            .iter()
-            .map(|p| p.observe(invalidate.clone()))
-            .collect();
+        let subscriptions = view.subscribe(invalidate);
         let observers = Some(MountObservers {
             identity,
             dirty,

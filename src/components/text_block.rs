@@ -92,6 +92,13 @@ impl Component for TextBlock {
         self.visible_end = 0;
         self.baseline = self.metrics.baseline(scale);
         if height >= LABEL_LINE_HEIGHT && width > 0.0 {
+            if self.property.is_some() && self.metrics.advance(&self.text, scale) > width {
+                self.text = "…".into();
+                let advance = self.metrics.advance(&self.text, scale);
+                if advance > width {
+                    return Size::new_units(0., 0.);
+                }
+            }
             let (end, advance) = self.fitting_prefix(width, scale);
             self.visible_end = end;
             return Size::new_units(advance, LABEL_LINE_HEIGHT);

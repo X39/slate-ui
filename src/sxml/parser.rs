@@ -219,7 +219,17 @@ impl Bindings<'_> {
 /// A validated component tree whose observations have not yet been attached.
 pub struct BoundView {
     pub root: Box<dyn Component>,
-    pub(crate) properties: Vec<std::rc::Rc<dyn crate::DisplayProperty>>,
+    properties: Vec<std::rc::Rc<dyn crate::DisplayProperty>>,
+}
+
+impl BoundView {
+    /// Connect validated bindings. The owner keeps these guards until detach.
+    pub fn subscribe(&self, invalidated: std::rc::Rc<dyn Fn()>) -> Vec<crate::Subscription> {
+        self.properties
+            .iter()
+            .map(|property| property.observe(invalidated.clone()))
+            .collect()
+    }
 }
 
 type Factory = dyn Fn(&mut Element, &mut Bindings<'_>) -> Result<Built, ConstructionError>;

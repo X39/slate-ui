@@ -1,7 +1,7 @@
 use super::caption::Caption;
-use slate_ui::{Color, Component, Length, Renderer, ScaleScope, Size, PointerEvent};
-use slate_ui::components::{Button, TextBlock,TextMetrics,LABEL_LINE_HEIGHT};
-use slate_ui::sxml::parser::{SlateContext,SLATE_NAMESPACE};
+use slate_ui::components::{Button, TextBlock, TextMetrics, LABEL_LINE_HEIGHT};
+use slate_ui::sxml::parser::{SlateContext, SLATE_NAMESPACE};
+use slate_ui::{Color, Component, Length, PointerEvent, Renderer, ScaleScope, Size};
 use std::rc::Rc;
 pub(super) fn logical_size(size: Size<f32>, scale: ScaleScope) -> (f32, f32) {
     (
@@ -103,12 +103,14 @@ struct Panel {
 
 impl Component for Panel {
     fn pointer(&mut self, event: PointerEvent) -> bool {
-        let local = event.relative_to(self.button_x,self.button_y);
+        let local = event.relative_to(self.button_x, self.button_y);
         self.button.as_mut().is_some_and(|b| b.pointer(local))
     }
     fn measure(&self, available: Size<f32>, scale: ScaleScope) -> Size<f32> {
         let (width, height) = logical_size(available, scale);
-        if let Some(button) = &self.button {button.measure(available,scale);}
+        if let Some(button) = &self.button {
+            button.measure(available, scale);
+        }
         self.caption.measure(
             Size::new_units((width - 16.0).max(0.0), LABEL_LINE_HEIGHT),
             scale,
@@ -126,25 +128,40 @@ impl Component for Panel {
             let area = (self.width - 16.).max(0.);
             let width = area.min(144.);
             let button_top = self.height - 16. - 44.;
-            let required = logical_size(button.measure(given,scale),scale).0;
+            let required = logical_size(button.measure(given, scale), scale).0;
             let show_button = width >= required && button_top >= LABEL_LINE_HEIGHT + 16.;
             let caption_bottom = 16. + LABEL_LINE_HEIGHT;
             let show_caption = if show_button {
                 button_top - caption_bottom >= LABEL_LINE_HEIGHT + 16.
             } else {
-                (self.height-LABEL_LINE_HEIGHT)/2. >= caption_bottom + 8.
+                (self.height - LABEL_LINE_HEIGHT) / 2. >= caption_bottom + 8.
             };
-            let upper = if show_caption && show_button {caption_bottom} else {0.};
-            let lower = if show_button {button_top} else {self.height};
-            self.zero_y = (upper + lower - LABEL_LINE_HEIGHT)/2.;
-            let value_size = self.zero.arrange(Size::new_units(area,self.height.min(LABEL_LINE_HEIGHT)),scale);
-            self.zero_x = (self.width-logical_size(value_size,scale).0)/2.;
-            let caption_size = if show_caption {Size::new_units(area,LABEL_LINE_HEIGHT)} else {Size::new_units(0.,0.)};
-            self.caption.arrange(caption_size,scale);
-            self.button_x = (self.width-width)/2.;
+            let upper = if show_caption && show_button {
+                caption_bottom
+            } else {
+                0.
+            };
+            let lower = if show_button { button_top } else { self.height };
+            self.zero_y = (upper + lower - LABEL_LINE_HEIGHT) / 2.;
+            let value_size = self.zero.arrange(
+                Size::new_units(area, self.height.min(LABEL_LINE_HEIGHT)),
+                scale,
+            );
+            self.zero_x = (self.width - logical_size(value_size, scale).0) / 2.;
+            let caption_size = if show_caption {
+                Size::new_units(area, LABEL_LINE_HEIGHT)
+            } else {
+                Size::new_units(0., 0.)
+            };
+            self.caption.arrange(caption_size, scale);
+            self.button_x = (self.width - width) / 2.;
             self.button_y = button_top;
-            let button_size=if show_button {Size::new_units(width,44.)} else {Size::new_units(0.,0.)};
-            button.arrange(button_size,scale);
+            let button_size = if show_button {
+                Size::new_units(width, 44.)
+            } else {
+                Size::new_units(0., 0.)
+            };
+            button.arrange(button_size, scale);
             return given;
         }
         let inner_width = (self.width - 8.0).max(0.0);
@@ -187,9 +204,17 @@ impl Component for Panel {
         );
 
         if let Some(button) = &self.button {
-            renderer.translate(scale, Length::Units(self.button_x),Length::Units(self.button_y));
-            button.render(renderer,scale);
-            renderer.translate(scale, Length::Units(-self.button_x),Length::Units(-self.button_y));
+            renderer.translate(
+                scale,
+                Length::Units(self.button_x),
+                Length::Units(self.button_y),
+            );
+            button.render(renderer, scale);
+            renderer.translate(
+                scale,
+                Length::Units(-self.button_x),
+                Length::Units(-self.button_y),
+            );
         }
         let accent = Color::from_rgb(0x26, 0x3b, 0x50);
         let outline = f32::min(4.0, f32::min(self.width, self.height) / 2.0).max(0.0);
@@ -243,7 +268,9 @@ impl CounterRoot {
             panel_x: 0.0,
             panel_y: 0.0,
             panel: Panel {
-                button: None, button_x: 0., button_y: 0.,
+                button: None,
+                button_x: 0.,
+                button_y: 0.,
                 width: 0.0,
                 height: 0.0,
                 zero_x: 0.0,
@@ -277,10 +304,12 @@ pub(super) fn register_view(context: &mut SlateContext) {
         let zero = children
             .next()
             .ok_or_else(|| element.token.error("expected a Zero child"))?;
-        let button = match (zero.name.namespace.as_str(),zero.name.local.as_str()) {
-            (APP_NAMESPACE,"Zero") => None,
-            (SLATE_NAMESPACE,"TextBlock") => {
-                let button = children.next().ok_or_else(|| element.token.error("expected Button after value"))?;
+        let button = match (zero.name.namespace.as_str(), zero.name.local.as_str()) {
+            (APP_NAMESPACE, "Zero") => None,
+            (SLATE_NAMESPACE, "TextBlock") => {
+                let button = children
+                    .next()
+                    .ok_or_else(|| element.token.error("expected Button after value"))?;
                 if button.name.namespace != SLATE_NAMESPACE || button.name.local != "Button" {
                     return Err(button.token.error("expected Button after value"));
                 }
@@ -288,16 +317,18 @@ pub(super) fn register_view(context: &mut SlateContext) {
             }
             _ => return Err(zero.token.error("expected a Zero or a value TextBlock")),
         };
-        if let Some(extra) = children.next() { return Err(extra.token.error("unexpected child after counter content")); }
-        let mut root = CounterRoot::new(caption.into_component(),zero.into_component());
-        root.panel.button=button;
+        if let Some(extra) = children.next() {
+            return Err(extra.token.error("unexpected child after counter content"));
+        }
+        let mut root = CounterRoot::new(caption.into_component(), zero.into_component());
+        root.panel.button = button;
         Ok(Box::new(root))
     });
 }
 
 pub(super) fn counter_context(metrics: Rc<dyn TextMetrics>) -> SlateContext {
     let mut context = SlateContext::new();
-    Button::register(&mut context,metrics.clone());
+    Button::register(&mut context, metrics.clone());
     TextBlock::register(&mut context, metrics);
     register_view(&mut context);
     context.register_factory(APP_NAMESPACE, "Zero", |_| Ok(Box::new(Zero::default())));
@@ -305,7 +336,10 @@ pub(super) fn counter_context(metrics: Rc<dyn TextMetrics>) -> SlateContext {
 }
 
 impl Component for CounterRoot {
-    fn pointer(&mut self, event: PointerEvent) -> bool { self.panel.pointer(event.relative_to(self.panel_x,self.panel_y)) }
+    fn pointer(&mut self, event: PointerEvent) -> bool {
+        self.panel
+            .pointer(event.relative_to(self.panel_x, self.panel_y))
+    }
     fn measure(&self, available: Size<f32>, scale: ScaleScope) -> Size<f32> {
         let (width, height) = logical_size(available, scale);
         self.panel.measure(
@@ -352,4 +386,3 @@ impl Component for CounterRoot {
         );
     }
 }
-

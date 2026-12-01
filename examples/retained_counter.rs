@@ -1,20 +1,20 @@
-#[path = "retained_counter/model.rs"]
-mod model;
 #[path = "retained_counter/caption.rs"]
 mod caption;
+#[path = "retained_counter/model.rs"]
+mod model;
 #[path = "retained_counter/view.rs"]
 mod view;
-use view::*;
 #[cfg(test)]
 use caption::Caption;
 #[cfg(test)]
 use slate_ui::components::{TextBlock, TextMetrics};
 #[cfg(test)]
 use slate_ui::sxml::parser::SlateContext;
-use slate_ui::{Component, Length, Renderer, ScaleScope, Size};
 #[cfg(test)]
 use slate_ui::Color;
+use slate_ui::{Component, Length, Renderer, ScaleScope, Size};
 use std::rc::Rc;
+use view::*;
 
 #[cfg(test)]
 #[derive(Debug)]
@@ -116,13 +116,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         })?));
     }
     let registry = Rc::new(counter_context(Rc::new(SkiaTextMetrics::system()?)));
-    let model=Rc::new(model::CounterModel::new());
+    let model = Rc::new(model::CounterModel::new());
     let mounted = Rc::new(std::cell::Cell::new(None));
     let mut builder = AppBuilder::new();
     if let Some(path) = replacement {
         let registry = registry.clone();
         let mounted = mounted.clone();
-        let model=model.clone();
+        let model = model.clone();
         let mut pending = Some(path);
         builder = builder.on_resized(move |app, handle, width, height| {
             if Some(handle) == mounted.get() && height > width {
@@ -130,8 +130,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     let label = path.to_string_lossy();
                     match std::fs::read_to_string(&path) {
                         Ok(xml) => {
-                            if let Err(error) = app.load_and_mount_bound(handle, &registry, &label, &xml, model.as_ref())
-                            {
+                            if let Err(error) = app.load_and_mount_bound(
+                                handle,
+                                &registry,
+                                &label,
+                                &xml,
+                                model.as_ref(),
+                            ) {
                                 eprintln!("{error}");
                             }
                         }
@@ -147,9 +152,21 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             if let Some(path) = &initial {
                 let xml = std::fs::read_to_string(path)
                     .map_err(|e| format!("{}: {e}", path.display()))?;
-                app.load_and_mount_bound(handle, &registry, &path.to_string_lossy(), &xml,model.as_ref())?;
+                app.load_and_mount_bound(
+                    handle,
+                    &registry,
+                    &path.to_string_lossy(),
+                    &xml,
+                    model.as_ref(),
+                )?;
             } else {
-                app.load_and_mount_bound(handle, &registry, "counter.sxml", COUNTER_DOCUMENT,model.as_ref())?;
+                app.load_and_mount_bound(
+                    handle,
+                    &registry,
+                    "counter.sxml",
+                    COUNTER_DOCUMENT,
+                    model.as_ref(),
+                )?;
             }
             mounted.set(Some(handle));
             Ok(())
@@ -173,7 +190,7 @@ fn main() -> std::process::ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const STATIC_DOCUMENT: &str=include_str!("retained_counter/static_counter.sxml");
+    const STATIC_DOCUMENT: &str = include_str!("retained_counter/static_counter.sxml");
 
     struct FixedMetrics;
     impl TextMetrics for FixedMetrics {
@@ -313,10 +330,7 @@ mod tests {
         let mut missing = SlateContext::new();
         register_view(&mut missing);
         TextBlock::register(&mut missing, Rc::new(FixedMetrics));
-        let error = missing
-            .load("counter.sxml", STATIC_DOCUMENT)
-            .err()
-            .unwrap();
+        let error = missing.load("counter.sxml", STATIC_DOCUMENT).err().unwrap();
         assert!(error.to_string().contains("app:Zero"));
     }
 
@@ -429,78 +443,133 @@ mod bound_tests {
 
     struct Metrics;
     impl TextMetrics for Metrics {
-        fn advance(&self, text: &str, _: ScaleScope) -> f32 { 6.*text.chars().count() as f32 }
-        fn baseline(&self, _: ScaleScope) -> f32 {12.}
+        fn advance(&self, text: &str, _: ScaleScope) -> f32 {
+            6. * text.chars().count() as f32
+        }
+        fn baseline(&self, _: ScaleScope) -> f32 {
+            12.
+        }
     }
-    fn arrange_frame(root: &mut dyn Component, width:f32,height:f32,density:f32) -> RecordingRenderer {
-        let scale=ScaleScope::new((width*density) as usize,(height*density) as usize,density,density);
-        let given=Size::new_units(width,height);
-        root.measure(given,scale);
-        root.arrange(given,scale);
-        let mut frame=RecordingRenderer::default();
-        root.render(&mut frame,scale);
+    fn arrange_frame(
+        root: &mut dyn Component,
+        width: f32,
+        height: f32,
+        density: f32,
+    ) -> RecordingRenderer {
+        let scale = ScaleScope::new(
+            (width * density) as usize,
+            (height * density) as usize,
+            density,
+            density,
+        );
+        let given = Size::new_units(width, height);
+        root.measure(given, scale);
+        root.arrange(given, scale);
+        let mut frame = RecordingRenderer::default();
+        root.render(&mut frame, scale);
         frame
     }
     #[test]
     fn bound_value_layout() {
-        let model=CounterModel::new();
-        let mut root=counter_context(Rc::new(Metrics)).load_bound("counter",COUNTER_DOCUMENT,&model).unwrap().root;
-        for (w,h,d,x,y) in [(480.,320.,1.,168.,180.),(320.,480.,1.,88.,260.),(480.,320.,1.75,168.,180.)] {
-            let frame=arrange_frame(&mut *root,w,h,d);
-            let labels:Vec<_>=frame.words.iter().map(|word| word.text.as_str()).collect();
-            assert_eq!(labels,["Counter","value","0","Increment counter"]);
-            let button=frame.operations.iter().find(|op| op.width==144.*d && op.height==44.*d).unwrap();
-            assert_eq!((button.x,button.y,button.color),(x*d,y*d,Color::from_rgb(0x26,0x3b,0x50)));
-            assert_eq!(frame.words[3].color,Color::WHITE);
-            assert!((frame.words[3].x+(6.*17./2.)*d-w*d/2.).abs() <= 1.);
-            assert!((frame.words[2].baseline-(y-42.+12.)*d).abs() <= 1.);
+        let model = CounterModel::new();
+        let mut root = counter_context(Rc::new(Metrics))
+            .load_bound("counter", COUNTER_DOCUMENT, &model)
+            .unwrap()
+            .root;
+        for (w, h, d, x, y) in [
+            (480., 320., 1., 168., 180.),
+            (320., 480., 1., 88., 260.),
+            (480., 320., 1.75, 168., 180.),
+        ] {
+            let frame = arrange_frame(&mut *root, w, h, d);
+            let labels: Vec<_> = frame.words.iter().map(|word| word.text.as_str()).collect();
+            assert_eq!(labels, ["Counter", "value", "0", "Increment counter"]);
+            let button = frame
+                .operations
+                .iter()
+                .find(|op| op.width == 144. * d && op.height == 44. * d)
+                .unwrap();
+            assert_eq!(
+                (button.x, button.y, button.color),
+                (x * d, y * d, Color::from_rgb(0x26, 0x3b, 0x50))
+            );
+            assert_eq!(frame.words[3].color, Color::WHITE);
+            assert!((frame.words[3].x + (6. * 17. / 2.) * d - w * d / 2.).abs() <= 1.);
+            assert!((frame.words[2].baseline - (y - 42. + 12.) * d).abs() <= 1.);
         }
-        for (w,h,words) in [(480.,155.,vec!["0","Increment counter"]),(120.,320.,vec!["Counter","v","0"]),(480.,120.,vec!["0"])] {
-            let frame=arrange_frame(&mut *root,w,h,1.);
-            assert_eq!(frame.words.iter().map(|w|w.text.as_str()).collect::<Vec<_>>(),words);
+        for (w, h, words) in [
+            (480., 155., vec!["0", "Increment counter"]),
+            (120., 320., vec!["Counter", "v", "0"]),
+            (480., 120., vec!["0"]),
+        ] {
+            let frame = arrange_frame(&mut *root, w, h, 1.);
+            assert_eq!(
+                frame
+                    .words
+                    .iter()
+                    .map(|w| w.text.as_str())
+                    .collect::<Vec<_>>(),
+                words
+            );
             if !words.contains(&"Increment counter") {
-                assert!(!root.pointer(slate_ui::PointerEvent::PrimaryDown(w/2.,h/2.)));
-                assert!(!root.pointer(slate_ui::PointerEvent::PrimaryUp(w/2.,h/2.)));
-                assert_eq!(model.value.get(),0);
+                assert!(!root.pointer(slate_ui::PointerEvent::PrimaryDown(w / 2., h / 2.)));
+                assert!(!root.pointer(slate_ui::PointerEvent::PrimaryUp(w / 2., h / 2.)));
+                assert_eq!(model.value.get(), 0);
             }
         }
-        assert_eq!(arrange_frame(&mut *root,480.,320.,1.).words.len(),4);
+        assert_eq!(arrange_frame(&mut *root, 480., 320., 1.).words.len(), 4);
     }
     #[test]
     fn bound_value_overflow() {
-        let model=CounterModel::new();
-        let mut root=counter_context(Rc::new(Metrics)).load_bound("bound",COUNTER_DOCUMENT,&model).unwrap().root;
-        for (value,width,expected) in [(9,480.,"9"),(10,480.,"10"),(-421,80.,"…"),(-421,69.,""),(42,320.,"42")] {
+        let model = CounterModel::new();
+        let mut root = counter_context(Rc::new(Metrics))
+            .load_bound("bound", COUNTER_DOCUMENT, &model)
+            .unwrap()
+            .root;
+        for (value, width, expected) in [
+            (9, 480., "9"),
+            (10, 480., "10"),
+            (-421, 80., "…"),
+            (-421, 69., ""),
+            (42, 320., "42"),
+        ] {
             model.value.set(value);
-            let frame=arrange_frame(&mut *root,width,320.,1.);
-            let numeric=frame.words.iter().find(|w| w.text.starts_with(|c:char| c=='-' || c=='…' || c.is_ascii_digit()));
-            assert_eq!(numeric.map_or("",|w|w.text.as_str()),expected);
-            if let Some(word)=numeric {assert!((word.x+(6.*expected.chars().count() as f32)/2.-width/2.).abs() <= 1.);}
+            let frame = arrange_frame(&mut *root, width, 320., 1.);
+            let numeric = frame.words.iter().find(|w| {
+                w.text
+                    .starts_with(|c: char| c == '-' || c == '…' || c.is_ascii_digit())
+            });
+            assert_eq!(numeric.map_or("", |w| w.text.as_str()), expected);
+            if let Some(word) = numeric {
+                assert!(
+                    (word.x + (6. * expected.chars().count() as f32) / 2. - width / 2.).abs() <= 1.
+                );
+            }
         }
         model.value.set(-12345);
-        let mut frame=RecordingRenderer::default();
-        root.render(&mut frame,ScaleScope::new(320,320,1.,1.));
-        assert!(frame.words.iter().any(|w| w.text=="42"));
+        let mut frame = RecordingRenderer::default();
+        root.render(&mut frame, ScaleScope::new(320, 320, 1., 1.));
+        assert!(frame.words.iter().any(|w| w.text == "42"));
     }
     #[test]
     fn pointer_bound_view() {
-        let model=CounterModel::new();
-        let view=counter_context(Rc::new(Metrics)).load_bound("bound",COUNTER_DOCUMENT,&model);
-        let mut root=view.unwrap().root;
-        let scale=ScaleScope::new(480,320,1.,1.);
-        let size=Size::new_units(480.,320.);
-        root.arrange(size,scale);
-        let mut frame=RecordingRenderer::default();
-        root.render(&mut frame,scale);
-        assert!(frame.words.iter().any(|w| w.text=="Increment counter"));
-        assert_eq!(model.value.get(),0);
-        assert!(root.pointer(slate_ui::PointerEvent::PrimaryDown(200.,200.)));
-        assert_eq!(model.value.get(),0);
-        assert!(root.pointer(slate_ui::PointerEvent::PrimaryUp(200.,200.)));
-        assert_eq!(model.value.get(),1);
-        root.arrange(size,scale);
+        let model = CounterModel::new();
+        let view = counter_context(Rc::new(Metrics)).load_bound("bound", COUNTER_DOCUMENT, &model);
+        let mut root = view.unwrap().root;
+        let scale = ScaleScope::new(480, 320, 1., 1.);
+        let size = Size::new_units(480., 320.);
+        root.arrange(size, scale);
+        let mut frame = RecordingRenderer::default();
+        root.render(&mut frame, scale);
+        assert!(frame.words.iter().any(|w| w.text == "Increment counter"));
+        assert_eq!(model.value.get(), 0);
+        assert!(root.pointer(slate_ui::PointerEvent::PrimaryDown(200., 200.)));
+        assert_eq!(model.value.get(), 0);
+        assert!(root.pointer(slate_ui::PointerEvent::PrimaryUp(200., 200.)));
+        assert_eq!(model.value.get(), 1);
+        root.arrange(size, scale);
         frame.words.clear();
-        root.render(&mut frame,scale);
-        assert!(frame.words.iter().any(|w| w.text=="1"));
+        root.render(&mut frame, scale);
+        assert!(frame.words.iter().any(|w| w.text == "1"));
     }
 }

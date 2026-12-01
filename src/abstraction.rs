@@ -155,9 +155,9 @@ pub enum PointerEvent {
 impl PointerEvent {
     pub fn relative_to(self, x: f32, y: f32) -> Self {
         match self {
-            Self::Move(px, py) => Self::Move(px-x, py-y),
-            Self::PrimaryDown(px, py) => Self::PrimaryDown(px-x, py-y),
-            Self::PrimaryUp(px, py) => Self::PrimaryUp(px-x, py-y),
+            Self::Move(px, py) => Self::Move(px - x, py - y),
+            Self::PrimaryDown(px, py) => Self::PrimaryDown(px - x, py - y),
+            Self::PrimaryUp(px, py) => Self::PrimaryUp(px - x, py - y),
             other => other,
         }
     }
@@ -165,7 +165,9 @@ impl PointerEvent {
 
 pub trait Component {
     /// Returns true when input changed this component's visible appearance.
-    fn pointer(&mut self, _event: PointerEvent) -> bool { false }
+    fn pointer(&mut self, _event: PointerEvent) -> bool {
+        false
+    }
 
     /// # Description
     /// Measures the size in layout required to render this.

@@ -342,3 +342,115 @@ fn explicit_space_reference_is_literal_content() {
         crate::Size::new_units(1., 1.)
     );
 }
+
+#[test]
+fn binding_diagnostic() {
+    use crate::components::{Button, TextBlock, TextMetrics};
+    use crate::{Command, Member, Observable, ScaleScope, ViewModel};
+    struct Model;
+    impl ViewModel for Model {
+        fn resolve(&self, name: &str) -> Option<Member> {
+            match name {
+                "value" => Some(Member::Property(Rc::new(Observable::new(1)))),
+                "increment" => Some(Member::Command(Command::new(|| {
+                    panic!("command ran during validation")
+                }))),
+                _ => None,
+            }
+        }
+    }
+    struct Metrics;
+    impl TextMetrics for Metrics {
+        fn advance(&self, _: &str, _: ScaleScope) -> f32 {
+            6.
+        }
+        fn baseline(&self, _: ScaleScope) -> f32 {
+            12.
+        }
+    }
+    let mut registry = SlateContext::new();
+    Button::register(&mut registry, Rc::new(Metrics));
+    TextBlock::register(&mut registry, Rc::new(Metrics));
+    for (target, expression, reason, fix) in [
+        (
+            "TextBlock.Text",
+            "{Binding val}",
+            "unknown property",
+            "Check",
+        ),
+        (
+            "Button.onClick",
+            "{Callback typo}",
+            "unknown command",
+            "Check",
+        ),
+        (
+            "TextBlock.Text",
+            "{Binding increment}",
+            "is a command",
+            "Bind a property",
+        ),
+        (
+            "Button.onClick",
+            "{Callback value}",
+            "is a property",
+            "Bind a command",
+        ),
+        (
+            "Button.onClick",
+            "{Binding value}",
+            "Invalid command",
+            "Use {Callback",
+        ),
+        (
+            "TextBlock.Text",
+            "{Binding",
+            "Invalid property",
+            "Use {Binding",
+        ),
+        (
+            "TextBlock.Text",
+            "{Binding value extra}",
+            "Invalid property",
+            "Use {Binding",
+        ),
+    ] {
+        let (tag, attr) = target.split_once('.').unwrap();
+        let label = if tag == "Button" {
+            " Text='Increment counter'"
+        } else {
+            ""
+        };
+        let xml = format!("<{tag} xmlns='{SLATE_NAMESPACE}'{label}\n    {attr}='{expression}'/>");
+        let err = registry.load_bound("bad.sxml", &xml, &Model).err().unwrap();
+        assert_eq!(
+            (
+                err.source_name.as_str(),
+                err.line,
+                err.column,
+                err.construct.as_str()
+            ),
+            ("bad.sxml", 2, 5, attr)
+        );
+        assert!(
+            err.reason.contains(target) && err.reason.contains(reason) && err.reason.contains(fix),
+            "{}",
+            err.reason
+        );
+        assert!(err.reason.contains(
+            expression
+                .trim_matches(['{', '}'])
+                .split_whitespace()
+                .last()
+                .unwrap()
+        ));
+    }
+    let xml = format!("<TextBlock xmlns='{SLATE_NAMESPACE}'\n    Text='{{Binding value}}'/>");
+    let err = registry.load("missing.sxml", &xml).err().unwrap();
+    assert_eq!((err.line, err.column), (2, 5));
+    assert!(
+        err.reason.contains("value")
+            && err.reason.contains("TextBlock.Text")
+            && err.reason.contains("Supply a view model")
+    );
+}
