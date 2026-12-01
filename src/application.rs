@@ -158,7 +158,8 @@ impl App {
     }
 
     pub fn close(&mut self, handle: WindowHandle) -> Result<(), AppError> {
-        self.resolve_mut(handle)?.begin_close();
+        self.resolve_mut(handle, AppWindow::can_close)?
+            .begin_close();
         Ok(())
     }
 
@@ -168,30 +169,27 @@ impl App {
         width: u32,
         height: u32,
     ) -> Result<(), Box<dyn Error>> {
-        self.resolve_mut(handle)
+        self.resolve_mut(handle, AppWindow::is_operable)
             .map_err(|error| Box::new(error) as Box<dyn Error>)?
             .resize(width, height)?;
         Ok(())
     }
 
     pub fn redraw(&mut self, handle: WindowHandle) -> Result<(), Box<dyn Error>> {
-        self.resolve_mut(handle)
+        self.resolve_mut(handle, AppWindow::is_operable)
             .map_err(|error| Box::new(error) as Box<dyn Error>)?
             .redraw()?;
         Ok(())
     }
 
-    fn resolve(&self, handle: WindowHandle) -> Result<&AppWindow, AppError> {
-        self.windows
-            .get(handle.index)
-            .filter(|window| window.is_operable() && window.generation == handle.generation)
-            .ok_or(AppError::StaleWindowHandle)
-    }
-
-    fn resolve_mut(&mut self, handle: WindowHandle) -> Result<&mut AppWindow, AppError> {
+    fn resolve_mut(
+        &mut self,
+        handle: WindowHandle,
+        accepts: fn(&AppWindow) -> bool,
+    ) -> Result<&mut AppWindow, AppError> {
         self.windows
             .get_mut(handle.index)
-            .filter(|window| window.is_operable() && window.generation == handle.generation)
+            .filter(|window| window.generation == handle.generation && accepts(window))
             .ok_or(AppError::StaleWindowHandle)
     }
 
@@ -208,12 +206,8 @@ impl App {
         handle: WindowHandle,
         root: Box<dyn Component>,
     ) -> Result<(), AppError> {
-        let window = self
-            .windows
-            .get_mut(handle.index)
-            .filter(|window| window.is_operable() && window.generation == handle.generation)
-            .ok_or(AppError::StaleWindowHandle)?;
-        window.mount(root);
+        self.resolve_mut(handle, AppWindow::is_operable)?
+            .mount(root);
         Ok(())
     }
 
@@ -243,17 +237,13 @@ impl App {
         let Some(index) = self.find_window_index(window_id) else {
             return Ok(false);
         };
-        if !self.windows[index].is_operable() {
-            if matches!(event, WindowEvent::Destroyed) {
-                return Ok(self.destroy_window(window_id));
-            }
-            return Ok(false);
-        }
         match event {
-            WindowEvent::Resized(size) => {
+            WindowEvent::Resized(size) if self.windows[index].is_operable() => {
                 self.windows[index].resize(size.width, size.height)?;
             }
-            WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
+            WindowEvent::ScaleFactorChanged { scale_factor, .. }
+                if self.windows[index].is_operable() =>
+            {
                 self.windows[index].scale_factor_changed(scale_factor as f32)?;
             }
             WindowEvent::RedrawRequested => {
@@ -309,6 +299,8 @@ mod tests {
     struct Counts {
         draws: Cell<usize>,
         presents: Cell<usize>,
+        fail_present: Cell<bool>,
+        fail_resize: Cell<bool>,
     }
 
     struct FakeSurface {
@@ -347,12 +339,22 @@ mod tests {
 
         fn start_rendering(&mut self) {}
 
+        fn resize(&mut self, _width: u32, _height: u32) -> Result<(), Box<dyn Error>> {
+            if self.counts.fail_resize.get() {
+                return Err(std::io::Error::other("could not re-wrap target").into());
+            }
+            Ok(())
+        }
+
         fn renderer(&mut self) -> &mut dyn Renderer {
             self
         }
 
         fn finish_rendering(&mut self) -> Result<(), Box<dyn Error>> {
             self.counts.presents.set(self.counts.presents.get() + 1);
+            if self.counts.fail_present.get() {
+                return Err(std::io::Error::other("could not present target").into());
+            }
             Ok(())
         }
     }
@@ -425,8 +427,76 @@ mod tests {
         assert_eq!(replacement.index, original.index);
         assert_ne!(replacement.generation, original.generation);
         assert!(app.close(original).is_err());
+        assert!(app.mount(original, Box::new(FakeRoot)).is_err());
+        assert!(app.resize(original, 100, 100).is_err());
+        assert!(app.redraw(original).is_err());
         assert_eq!(replacement_counts.draws.get(), 0);
         assert_eq!(replacement_counts.presents.get(), 0);
+    }
+
+    #[test]
+    fn handled_frame_failure_can_close_on_native_request() {
+        let id = WindowId::dummy();
+        let counts = Rc::new(Counts::default());
+        counts.fail_present.set(true);
+        let mut app = test_app();
+        let handle = app
+            .insert_surface(Box::new(FakeSurface {
+                id,
+                counts: counts.clone(),
+            }))
+            .unwrap();
+        app.mount(handle, Box::new(FakeRoot)).unwrap();
+        let error = app
+            .handle_window_event(id, WindowEvent::RedrawRequested)
+            .unwrap_err();
+        assert_eq!(
+            error.downcast_ref::<SurfaceError>().unwrap().operation(),
+            SurfaceOperation::PresentFrame
+        );
+        app.handle_window_event(id, WindowEvent::RedrawRequested)
+            .unwrap();
+        assert_eq!(counts.presents.get(), 1);
+        app.handle_window_event(id, WindowEvent::CloseRequested)
+            .unwrap();
+        assert!(app.windows[handle.index].render_surface.is_none());
+        assert!(app.handle_window_event(id, WindowEvent::Destroyed).unwrap());
+    }
+
+    #[test]
+    fn handled_resize_failure_retains_source_and_allows_public_close() {
+        let id = WindowId::dummy();
+        let counts = Rc::new(Counts::default());
+        counts.fail_resize.set(true);
+        let mut app = test_app();
+        let handle = app
+            .insert_surface(Box::new(FakeSurface {
+                id,
+                counts: counts.clone(),
+            }))
+            .unwrap();
+        app.mount(handle, Box::new(FakeRoot)).unwrap();
+        let error = app.resize(handle, 320, 480).unwrap_err();
+        let surface = error.downcast_ref::<SurfaceError>().unwrap();
+        assert_eq!(surface.operation(), SurfaceOperation::ResizeSurface);
+        assert_eq!(
+            surface
+                .source()
+                .unwrap()
+                .downcast_ref::<std::io::Error>()
+                .unwrap()
+                .to_string(),
+            "could not re-wrap target"
+        );
+        assert!(app.mount(handle, Box::new(FakeRoot)).is_err());
+        assert!(app.resize(handle, 480, 320).is_err());
+        assert!(app.redraw(handle).is_err());
+        app.handle_window_event(id, WindowEvent::RedrawRequested)
+            .unwrap();
+        assert_eq!(counts.draws.get(), 0);
+        app.close(handle).unwrap();
+        assert!(app.windows[handle.index].render_surface.is_none());
+        assert!(app.handle_window_event(id, WindowEvent::Destroyed).unwrap());
     }
 
     #[test]

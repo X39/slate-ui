@@ -88,8 +88,12 @@ impl AppWindow {
         self.state == WindowState::Vacant
     }
 
+    pub(crate) fn can_close(&self) -> bool {
+        self.is_operable() || self.state == WindowState::Failed
+    }
+
     pub(crate) fn begin_close(&mut self) {
-        if self.is_operable() {
+        if self.can_close() {
             self.state = WindowState::Closing;
             self.render_surface = None;
         }
