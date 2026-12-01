@@ -426,6 +426,40 @@ mod bound_tests {
         fn advance(&self, text: &str, _: ScaleScope) -> f32 { 6.*text.chars().count() as f32 }
         fn baseline(&self, _: ScaleScope) -> f32 {12.}
     }
+    fn arrange_frame(root: &mut dyn Component, width:f32,height:f32,density:f32) -> RecordingRenderer {
+        let scale=ScaleScope::new((width*density) as usize,(height*density) as usize,density,density);
+        let given=Size::new_units(width,height);
+        root.measure(given,scale);
+        root.arrange(given,scale);
+        let mut frame=RecordingRenderer::default();
+        root.render(&mut frame,scale);
+        frame
+    }
+    #[test]
+    fn bound_value_layout() {
+        let model=CounterModel::new();
+        let mut root=counter_context(Rc::new(Metrics)).load_bound("counter",COUNTER_DOCUMENT,&model).unwrap().root;
+        for (w,h,d,x,y) in [(480.,320.,1.,168.,180.),(320.,480.,1.,88.,260.),(480.,320.,1.75,168.,180.)] {
+            let frame=arrange_frame(&mut *root,w,h,d);
+            let labels:Vec<_>=frame.words.iter().map(|word| word.text.as_str()).collect();
+            assert_eq!(labels,["Counter","value","0","Increment counter"]);
+            let button=frame.operations.iter().find(|op| op.width==144.*d && op.height==44.*d).unwrap();
+            assert_eq!((button.x,button.y,button.color),(x*d,y*d,Color::from_rgb(0x26,0x3b,0x50)));
+            assert_eq!(frame.words[3].color,Color::WHITE);
+            assert!((frame.words[3].x+(6.*17./2.)*d-w*d/2.).abs() <= 1.);
+            assert!((frame.words[2].baseline-(y-24.+12.)*d).abs() <= 1.);
+        }
+        for (w,h,words) in [(480.,155.,vec!["0","Increment counter"]),(120.,320.,vec!["Counter","va","0"]),(480.,120.,vec!["0"])] {
+            let frame=arrange_frame(&mut *root,w,h,1.);
+            assert_eq!(frame.words.iter().map(|w|w.text.as_str()).collect::<Vec<_>>(),words);
+            if !words.contains(&"Increment counter") {
+                assert!(!root.pointer(slate_ui::PointerEvent::PrimaryDown(w/2.,h/2.)));
+                assert!(!root.pointer(slate_ui::PointerEvent::PrimaryUp(w/2.,h/2.)));
+                assert_eq!(model.value.get(),0);
+            }
+        }
+        assert_eq!(arrange_frame(&mut *root,480.,320.,1.).words.len(),4);
+    }
     fn bound_source() -> String {
         COUNTER_DOCUMENT.replace("<app:Zero/>", r#"<TextBlock Text="{Binding value}"/><Button Text="Increment counter" onClick="{Callback increment}"/>"#)
     }
