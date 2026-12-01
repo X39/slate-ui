@@ -289,19 +289,22 @@ mod tests {
         }
     }
 
-    #[test]
-    fn recording_renderer_landscape_path() {
-        let scale = ScaleScope::new(480, 320, 1.0, 1.0);
-        let mut root = CounterRoot::default();
-        let viewport = Size::new_units(480.0, 320.0);
+    fn draw_frame(root: &mut CounterRoot, width: f32, height: f32) -> Vec<DrawOp> {
+        let scale = ScaleScope::new(width as usize, height as usize, 1.0, 1.0);
+        let viewport = Size::new_units(width, height);
         root.measure(viewport, scale);
         root.arrange(viewport, scale);
         let mut renderer = RecordingRenderer::default();
         root.render(&mut renderer, scale);
+        renderer.operations
+    }
 
+    #[test]
+    fn recording_renderer_landscape_path() {
+        let mut root = CounterRoot::default();
         let accent = Color::from_rgb(0x26, 0x3b, 0x50);
         assert_eq!(
-            renderer.operations,
+            draw_frame(&mut root, 480.0, 320.0),
             vec![
                 op(0.0, 0.0, 480.0, 320.0, Color::WHITE),
                 op(80.0, 80.0, 320.0, 160.0, Color::LIGHT_GRAY),
@@ -315,5 +318,43 @@ mod tests {
                 op(80.0, 236.0, 320.0, 4.0, accent),
             ]
         );
+    }
+
+    #[test]
+    fn recording_renderer_contract_matrix() {
+        let accent = Color::from_rgb(0x26, 0x3b, 0x50);
+        let mut root = CounterRoot::default();
+        let portrait = draw_frame(&mut root, 320.0, 480.0);
+        assert_eq!(
+            portrait,
+            vec![
+                op(0.0, 0.0, 320.0, 480.0, Color::WHITE),
+                op(24.0, 160.0, 272.0, 160.0, Color::LIGHT_GRAY),
+                op(136.0, 208.0, 48.0, 8.0, accent),
+                op(136.0, 216.0, 8.0, 48.0, accent),
+                op(176.0, 216.0, 8.0, 48.0, accent),
+                op(136.0, 264.0, 48.0, 8.0, accent),
+                op(24.0, 160.0, 272.0, 4.0, accent),
+                op(24.0, 164.0, 4.0, 152.0, accent),
+                op(292.0, 164.0, 4.0, 152.0, accent),
+                op(24.0, 316.0, 272.0, 4.0, accent),
+            ]
+        );
+
+        let narrow = draw_frame(&mut root, 50.0, 50.0);
+        assert!(narrow.iter().all(|draw| {
+            draw.width > 0.0
+                && draw.height > 0.0
+                && draw.x >= 0.0
+                && draw.y >= 0.0
+                && draw.x + draw.width <= 50.0
+                && draw.y + draw.height <= 50.0
+        }));
+
+        let first = draw_frame(&mut root, 480.0, 320.0);
+        let root_address = &root as *const CounterRoot;
+        let second = draw_frame(&mut root, 480.0, 320.0);
+        assert_eq!(first, second);
+        assert_eq!(root_address, &root as *const CounterRoot);
     }
 }
