@@ -216,10 +216,10 @@ impl SlateContext {
     }
 
     pub fn load(&self, source_name: &str, xml: &str) -> Result<Box<dyn Component>, SxmlError> {
+        let xml = xml.strip_prefix('\u{feff}').unwrap_or(xml);
         self.parse(xml).map_err(|error| {
-            let prefix = xml[..error.token.offset]
-                .replace("\r\n", "\n")
-                .replace('\r', "\n");
+            let offset = xml.floor_char_boundary(error.token.offset.min(xml.len()));
+            let prefix = xml[..offset].replace("\r\n", "\n").replace('\r', "\n");
             let line = prefix.bytes().filter(|&b| b == b'\n').count() + 1;
             let column = prefix.rsplit('\n').next().unwrap_or("").chars().count() + 1;
             SxmlError {
@@ -275,14 +275,9 @@ impl SlateContext {
                     if root.is_some() {
                         return Err(token.error("expected a single document element"));
                     }
-                    let name = expanded(&token, namespace)?;
-                    if !self.components.contains_key(&name) {
-                        return Err(token.error(format!(
-                            "unregistered element {{{}}}{}",
-                            name.namespace, name.local
-                        )));
-                    }
+                    let element_name = expanded(&token, namespace);
                     let mut properties = Vec::new();
+                    let mut names = std::collections::BTreeSet::new();
                     let tail_end = end - if empty { 2 } else { 1 };
                     let tail_start = start + 1 + spelling.len();
                     let tail = xml
@@ -291,14 +286,37 @@ impl SlateContext {
                     for attr in syntax::attributes(tail, tail_end)? {
                         let value = syntax::decode(attr.raw, &attr.token)?;
                         if attr.key == "xmlns" || attr.key.starts_with("xmlns:") {
+                            check_binding(&attr.token, &value)?;
                             continue;
                         }
                         let (uri, _) = reader.attribute_namespace(attr.key.as_bytes(), &namespaces);
+                        let name = expanded(&attr.token, uri)?;
+                        if !names.insert(name.clone()) {
+                            return Err(attr.token.error("duplicate expanded property"));
+                        }
                         properties.push(Property {
-                            name: expanded(&attr.token, uri)?,
+                            name,
                             value,
                             token: attr.token,
                         });
+                    }
+                    let name = element_name?;
+                    if !self.components.contains_key(&name) {
+                        let why = if self
+                            .components
+                            .keys()
+                            .any(|k| k.namespace == name.namespace)
+                        {
+                            format!("unregistered element {{{}}}{}", name.namespace, name.local)
+                        } else if name.namespace == "http://www.slate-ui.dev/schema" {
+                            format!(
+                                "unregistered namespace '{}'; use '{}'",
+                                name.namespace, SLATE_NAMESPACE
+                            )
+                        } else {
+                            format!("unregistered namespace '{}'", name.namespace)
+                        };
+                        return Err(token.error(why));
                     }
                     stack.push(Element {
                         token,
@@ -391,8 +409,30 @@ fn xml_space(c: char) -> bool {
     matches!(c, ' ' | '\t' | '\r' | '\n')
 }
 
+const XML_NAMESPACE: &str = "http://www.w3.org/XML/1998/namespace";
+
+fn check_binding(token: &Token, value: &str) -> Result<(), ConstructionError> {
+    let prefix = token.spelling.strip_prefix("xmlns:").unwrap_or("");
+    if prefix == "xmlns"
+        || value == "http://www.w3.org/2000/xmlns/"
+        || (prefix == "xml") != (value == XML_NAMESPACE)
+    {
+        return Err(token.error("reserved XML namespace binding"));
+    }
+    if !prefix.is_empty() && value.is_empty() {
+        return Err(token.error("prefixed namespace cannot be empty"));
+    }
+    Ok(())
+}
+
 fn expanded(token: &Token, namespace: Option<&[u8]>) -> Result<ExpandedName, ConstructionError> {
     let local = token.spelling.rsplit(':').next().unwrap_or("");
+    if token.spelling.starts_with("xml:") {
+        return Ok(ExpandedName {
+            namespace: XML_NAMESPACE.into(),
+            local: local.into(),
+        });
+    }
     if namespace.is_none() && token.spelling.contains(':') {
         return Err(token.error("undeclared namespace prefix"));
     }

@@ -114,3 +114,88 @@ fn accepts_only_supported_declarations_and_nodes() {
         assert!(registry.load("bad", xml).is_err(), "accepted {:?}", xml);
     }
 }
+
+#[test]
+fn namespace_and_property_diagnostics() {
+    let mut registry = fixture_context();
+    registry.register_factory("", "Limit", |element| {
+        let p = element
+            .take_property("", "limit")
+            .ok_or_else(|| element.token.error("missing limit"))?;
+        let n = p.value.parse::<u8>().map_err(|_| {
+            p.token
+                .error(format!("expected integer in 1..=8, got '{}'", p.value))
+        })?;
+        if !(1..=8).contains(&n) {
+            return Err(p.token.error(format!("expected 1..=8, got {n}")));
+        }
+        Ok(Box::new(ScrollBar::new()))
+    });
+    registry.load("source", "<Limit limit='8'/>").unwrap();
+    for (xml, token, reason) in [
+        ("<A xmlns='urn:unknown'/>", "A", "unregistered namespace"),
+        (
+            "<A xmlns='http://www.slate-ui.dev/schema'/>",
+            "A",
+            SLATE_NAMESPACE,
+        ),
+        ("<Z/>", "Z", "unregistered element"),
+        ("<x:A/>", "x:A", "undeclared"),
+        ("<A bad='x'/>", "bad", "unknown property"),
+        (
+            "<A xmlns:p='u' xmlns:q='u' p:k='1' q:k='2'/>",
+            "q:k",
+            "duplicate",
+        ),
+        ("<A xmlns:p='urn' xmlns:p='urn'/>", "xmlns:p", "duplicate"),
+        ("<A xmlns:xml='wrong'/>", "xmlns:xml", "reserved"),
+        ("<A xmlns:p=''/>", "xmlns:p", "empty"),
+        (
+            "<A xmlns='http://www.w3.org/2000/xmlns/'/>",
+            "xmlns",
+            "reserved",
+        ),
+        ("<Limit limit='no'/>", "limit", "got 'no'"),
+        ("<Limit limit='9'/>", "limit", "got 9"),
+        ("<A><A/></A>", "A", "child"),
+    ] {
+        let err = registry
+            .load("bad", xml)
+            .err()
+            .unwrap_or_else(|| panic!("accepted {}", xml));
+        assert_eq!(err.construct, token, "{}", xml);
+        assert!(err.reason.contains(reason), "{}: {}", xml, err);
+    }
+    let e = registry
+        .load("properties", "<A label='éé'\r\n label='éé'/>")
+        .err()
+        .unwrap();
+    assert_eq!((e.line, e.column), (2, 2));
+    let e = registry
+        .load("late", "<A><A/>\n  <Bad/></A>")
+        .err()
+        .unwrap();
+    assert_eq!((e.line, e.column, e.construct.as_str()), (2, 4, "Bad"));
+}
+
+#[test]
+fn preserves_and_decodes_literals_once() {
+    let mut registry = SlateContext::new();
+    registry.register_factory("urn:x", "Literal", |e| {
+        assert_eq!(e.take_property("", "value").unwrap().value, " a &lt; é > ");
+        Ok(Box::new(ScrollBar::new()))
+    });
+    registry
+        .load(
+            "literal",
+            "<Literal xmlns='urn:x' value=' a &amp;lt; &#xE9; &gt; '/>",
+        )
+        .unwrap();
+    for xml in [
+        "<A label='&custom;'/>",
+        "<A label='&#1;'/>",
+        "<A xmlns:x='&custom;'/>",
+    ] {
+        assert!(fixture_context().load("bad", xml).is_err(), "{}", xml);
+    }
+}
