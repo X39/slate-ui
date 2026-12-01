@@ -6,8 +6,8 @@
 
 ### Public Rust API
 
-- [ ] **API-01**: An application target outside the library builds against its public API and mounts a component it implements itself, using only the traits needed for that component.
-- [ ] **API-02**: A component author can verify measure, arrange and draw order for nested content with a recording renderer in a test that opens no native window.
+- [x] **API-01**: An application target outside the library builds against its public API and mounts a component it implements itself, using only the traits needed for that component.
+- [x] **API-02**: A component author can verify measure, arrange and draw order for nested content with a recording renderer in a test that opens no native window.
 
 ### Windows and rendering
 
@@ -48,8 +48,8 @@ Phase ownership is recorded here and in [the roadmap](ROADMAP.md).
 
 | Requirement | Phase | Status |
 |---|---|---|
-| API-01 | Phase 1 | Pending |
-| API-02 | Phase 1 | Pending |
+| API-01 | Phase 1 | Complete |
+| API-02 | Phase 1 | Complete |
 | WIN-01 | Phase 1 | Pending |
 | WIN-02 | Phase 1 | Pending |
 | WIN-03 | Phase 1 | Pending |

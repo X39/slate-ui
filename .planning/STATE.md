@@ -5,16 +5,16 @@ milestone_name: Working SXML example
 current_phase: 01
 current_phase_name: Retained Component Host
 status: executing
-stopped_at: Phase 1 planned in four dependency-ordered waves; ready to execute Plan 01.
-last_updated: "2026-12-01T13:32:08.102Z"
+stopped_at: Completed 01-01-PLAN.md
+last_updated: "2026-12-01T13:47:51.820Z"
 last_activity: 2026-12-01
 last_activity_desc: Phase 1 planned with public-contract, retained-host, lifecycle, and surface-recovery slices
-state_head: fc5f25096f440f48ec935d97478dcf33449c94f3
+state_head: 6a61d20d7b1d6418343ea802921f01bf8ab6525f
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 4
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 01 (Retained Component Host) — READY TO EXECUTE
-Plan: 0 of 4 in current phase
+Plan: 1 of 4 in current phase
 Status: Ready to execute
 Last activity: 2026-12-01 — Phase 1 planned in four validated execution waves
 
@@ -39,6 +39,11 @@ Progress: [░░░░░░░░░░] 0%
 ## Performance Metrics
 
 No implementation plans have run yet.
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 01 P01 | 8min | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -51,6 +56,8 @@ Decisions are logged in PROJECT.md Key Decisions table. Current roadmap implicat
 - Phase 1 introduces small public capability traits and exercises them from an external example target. View-model code can run independently of Skia, OS handles, and renderer lifetimes.
 - The first visible counter uses one window. Focused tests cover lifecycle isolation, stale handles and late events.
 - The mounted view is retained across updates, and recording-renderer counts provide evidence before performance optimizations are introduced.
+- [Phase 01]: Retained Component contains only measure, arrange, and render; declarative construction is a separate capability.
+- [Phase 01]: Application containers own child traversal and use balanced renderer translations for nested arranged geometry.
 
 ### Pending Todos
 
@@ -69,6 +76,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-01
-Stopped at: Project initialized. Phase 1 is ready for planning.
+Last session: 2026-12-01T13:47:51.603Z
+Stopped at: Completed 01-01-PLAN.md
 Resume file: None
