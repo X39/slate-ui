@@ -1,4 +1,4 @@
-#[derive(Copy, Clone, Debug)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct Color {
     rgba: u32,
 }
@@ -30,11 +30,11 @@ impl Color {
 }
 
 impl Color {
-    pub const BLACK: Color = Color{rgba: 0x000000FF};
-    pub const WHITE: Color = Color{rgba: 0xFFFFFFFF};
-    pub const RED: Color = Color{rgba: 0xFF0000FF};
-    pub const GREEN: Color = Color{rgba: 0x0000FFFF};
-    pub const BLUE: Color = Color{rgba: 0x0000FFFF};
+    pub const BLACK: Color = Color { rgba: 0x000000FF };
+    pub const WHITE: Color = Color { rgba: 0xFFFFFFFF };
+    pub const RED: Color = Color { rgba: 0xFF0000FF };
+    pub const GREEN: Color = Color { rgba: 0x0000FFFF };
+    pub const BLUE: Color = Color { rgba: 0x0000FFFF };
     pub const TRANSPARENT: Color = Color { rgba: 0x00000000 };
     pub const YELLOW: Color = Color { rgba: 0xFFFF00FF };
     pub const CYAN: Color = Color { rgba: 0x00FFFFFF };
@@ -111,7 +111,6 @@ impl Color {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
 
     #[test]
     fn test_to_rgb() {

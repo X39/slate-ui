@@ -1,10 +1,13 @@
 use crate::color::Color;
-use crate::data::{Length, ScaleScope, Size, Scalable};
-use std::error::Error;
-use winit::event_loop::{ActiveEventLoop, EventLoop};
-use winit::window::WindowId;
+use crate::data::{Length, Scalable, ScaleScope, Size};
 use crate::sxml::parser::SlateContext;
+use std::error::Error;
+#[cfg(feature = "skia-gl")]
+use winit::event_loop::ActiveEventLoop;
+#[cfg(feature = "skia-gl")]
+use winit::window::WindowId;
 
+#[cfg(feature = "skia-gl")]
 pub trait RenderSurface: Renderer {
     fn create(event_loop: &ActiveEventLoop) -> Result<Box<Self>, Box<dyn Error>>
     where
@@ -56,17 +59,6 @@ pub trait ContextRegisterable {
 }
 
 pub trait Component {
-
-    fn create_new_boxed() -> Box<dyn Component>
-    where
-        Self: Sized;
-
-    fn can_set_text(&self) -> bool;
-    fn set_text(&mut self, text: String) -> Result<(), Box<dyn Error>>;
-    
-    fn can_add_child(&self) -> bool;
-    fn add_child(&mut self, child: Box<dyn Component>) -> Result<(), Box<dyn Error>>;
-
     /// # Description
     /// Measures the size in layout required to render this.
     ///
@@ -134,4 +126,15 @@ pub trait Component {
     /// With this must be fast, i, the doc author, do mean that this must be fast.
     /// This is the "rendering loop".
     fn render(&self, renderer: &mut dyn Renderer, scale: ScaleScope);
+}
+
+/// Optional construction and mutation hooks for declarative loaders.
+pub trait DeclarativeComponent: Component {
+    fn create_new_boxed() -> Box<dyn DeclarativeComponent>
+    where
+        Self: Sized;
+    fn can_set_text(&self) -> bool;
+    fn set_text(&mut self, text: String) -> Result<(), Box<dyn Error>>;
+    fn can_add_child(&self) -> bool;
+    fn add_child(&mut self, child: Box<dyn DeclarativeComponent>) -> Result<(), Box<dyn Error>>;
 }

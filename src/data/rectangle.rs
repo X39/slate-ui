@@ -1,6 +1,6 @@
 use crate::data::Length;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rectangle<T> {
     pub x: Length<T>,
     pub y: Length<T>,

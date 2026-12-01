@@ -1,6 +1,6 @@
 use crate::data::Length;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Size<T> {
     pub width: Length<T>,
     pub height: Length<T>,

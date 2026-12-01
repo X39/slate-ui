@@ -1,9 +1,8 @@
-use crate::abstraction::Component;
+use crate::abstraction::DeclarativeComponent;
 use fast_xml::events::Event;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::error::Error;
-use crate::application::AppBuilder;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Ord, PartialOrd)]
 struct ComponentContextKey {
@@ -13,7 +12,7 @@ struct ComponentContextKey {
 
 #[derive(Default)]
 pub struct SlateContext {
-    components: BTreeMap<ComponentContextKey, Box<dyn Fn() -> Box<dyn Component>>>
+    components: BTreeMap<ComponentContextKey, Box<dyn Fn() -> Box<dyn DeclarativeComponent>>>,
 }
 
 impl SlateContext {
@@ -24,19 +23,20 @@ impl SlateContext {
     }
     pub fn register_component<T>(&mut self, namespace: &str, name: &str)
     where
-        T: Component + Sized,
+        T: DeclarativeComponent + Sized,
     {
         let key = ComponentContextKey {
             namespace: String::from(namespace),
             name: String::from(name),
         };
-        self.components.insert(key, Box::new(|| T::create_new_boxed()));
+        self.components
+            .insert(key, Box::new(|| T::create_new_boxed()));
     }
     pub(crate) fn create(
         &self,
         component_name: Cow<str>,
         attributes: Vec<(Cow<str>, Cow<[u8]>)>,
-    ) -> Box<dyn Component> {
+    ) -> Box<dyn DeclarativeComponent> {
         todo!("Somehow register components first and create them here")
     }
 }
@@ -51,7 +51,7 @@ impl SlateXmlParser {
     }
 
     // ToDo: Integrate somewhere
-    pub fn parse(&self, xml: &str) -> Result<Box<dyn Component>, Box<&dyn Error>> {
+    pub fn parse(&self, xml: &str) -> Result<Box<dyn DeclarativeComponent>, Box<&dyn Error>> {
         let mut reader = fast_xml::Reader::from_str(xml);
         let mut buf = Vec::new();
         self.parse_element(&mut reader, &mut buf)
@@ -61,8 +61,8 @@ impl SlateXmlParser {
         &self,
         reader: &mut fast_xml::Reader<&[u8]>,
         buf: &mut Vec<u8>,
-    ) -> Result<Box<dyn Component>, Box<&dyn std::error::Error>> {
-        let mut component_stack: Vec<Box<dyn Component>> = Vec::new();
+    ) -> Result<Box<dyn DeclarativeComponent>, Box<&dyn std::error::Error>> {
+        let mut component_stack: Vec<Box<dyn DeclarativeComponent>> = Vec::new();
         loop {
             match reader.read_event(buf) {
                 Ok(Event::Start(ref e)) => {

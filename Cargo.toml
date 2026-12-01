@@ -4,6 +4,11 @@ version = "0.1.0"                                           # the current versio
 authors = ["X39 <marco@silipo.de>"]
 edition = "2018"
 
+[[bin]]
+name = "slate-ui"
+path = "src/main.rs"
+required-features = ["skia-gl"]
+
 [features]
 default = ["skia-gl"]
 skia-gl = ["skia-safe", "skia-safe/default", "skia-safe/gl", "glutin", "glutin-winit", "glutin-winit/default"]
