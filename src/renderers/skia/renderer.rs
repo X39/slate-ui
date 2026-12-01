@@ -5,6 +5,7 @@ use crate::data::{Length, ScaleScope};
 use glutin::config::{Config, ConfigTemplateBuilder, GlConfig};
 use glutin::context::{
     ContextApi, ContextAttributesBuilder, NotCurrentGlContext, PossiblyCurrentContext,
+    PossiblyCurrentGlContext,
 };
 use glutin::display::{Display, DisplayApiPreference, GetGlDisplay, GlDisplay};
 use glutin::surface::{GlSurface, SurfaceAttributesBuilder, WindowSurface};
@@ -16,7 +17,7 @@ use skia_safe::gpu::SurfaceOrigin;
 use skia_safe::{gpu, Canvas, ColorType, Surface};
 use std::convert::TryInto;
 use std::error::Error;
-use std::ffi::CString;
+use std::ffi::CStr;
 use std::fmt::Formatter;
 use std::num::NonZeroU32;
 use winit::dpi::{LogicalSize, Size};
@@ -30,6 +31,7 @@ pub enum Errors {
     FailedToCreateContextUsingGlutinAndGles(Box<dyn Error>, Box<dyn Error>),
     FailedToCreateGlSurface(Box<dyn Error>),
     FailedToCreateGlContextForSurface(Box<dyn Error>),
+    FailedToActivateContext(glutin::error::Error),
     FailedToCreateInterface,
     FailedToCreateDirectContext,
     InvalidFramebufferBinding,
@@ -51,6 +53,13 @@ impl std::fmt::Display for Errors {
             Errors::FailedToCreateGlContextForSurface(err) => {
                 write!(f, "Failed to create gl context for surface ({})", err)
             }
+            Errors::FailedToActivateContext(err) => {
+                write!(
+                    f,
+                    "Failed to activate the window's OpenGL context ({})",
+                    err
+                )
+            }
             Errors::FailedToCreateInterface => write!(f, "Failed to create interface"),
             Errors::FailedToCreateDirectContext => write!(f, "Failed to create Skia GL context"),
             Errors::InvalidFramebufferBinding => write!(f, "Invalid framebuffer binding"),
@@ -65,6 +74,7 @@ impl Error for Errors {
             Self::FailedToCreateContextUsingGlutinAndGles(_, last_error)
             | Self::FailedToCreateGlSurface(last_error)
             | Self::FailedToCreateGlContextForSurface(last_error) => Some(last_error.as_ref()),
+            Self::FailedToActivateContext(error) => Some(error),
             _ => None,
         }
     }
@@ -124,6 +134,7 @@ pub struct SkiaRenderer {
     config: Config,
     window: Window,
     initial_size: (u32, u32),
+    draw_error: Option<Errors>,
 }
 
 struct Drawable {
@@ -161,16 +172,16 @@ impl Renderer for SkiaRenderer {
             fill.alpha() as f32 / 255f32,
         );
         let paint = sb::Paint::new(&color, None);
-        if let Some(drawable) = &mut self.drawable {
-            drawable.surface.canvas().draw_rect(&rect, &paint);
+        if let Some(canvas) = self.drawing_canvas() {
+            canvas.draw_rect(&rect, &paint);
         }
     }
     fn translate(&mut self, scale: ScaleScope, x: Length<f32>, y: Length<f32>) {
         let x = scale.to_pixels(x, Horizontal);
         let y = scale.to_pixels(y, Vertical);
         let rect = sb::Vector::new(x, y);
-        if let Some(drawable) = &mut self.drawable {
-            drawable.surface.canvas().translate(rect);
+        if let Some(canvas) = self.drawing_canvas() {
+            canvas.translate(rect);
         }
     }
 }
@@ -187,6 +198,7 @@ impl RenderSurface for SkiaRenderer {
             config,
             window,
             initial_size: size.into(),
+            draw_error: None,
         });
         renderer.resize(size.width, size.height)?;
         Ok(renderer)
@@ -218,6 +230,7 @@ impl RenderSurface for SkiaRenderer {
         };
         match &mut self.drawable {
             Some(drawable) => {
+                drawable.activate()?;
                 drawable
                     .gl_surface
                     .resize(&drawable.gl_context, width, height);
@@ -236,12 +249,14 @@ impl RenderSurface for SkiaRenderer {
         Ok(())
     }
 
-    fn start_rendering(&mut self) {
+    fn start_rendering(&mut self) -> Result<(), Box<dyn Error>> {
         if let Some(drawable) = &mut self.drawable {
+            drawable.activate()?;
             let canvas = drawable.surface.canvas();
             canvas.reset_matrix();
             canvas.clear(WHITE);
         }
+        Ok(())
     }
 
     fn renderer(&mut self) -> &mut dyn Renderer {
@@ -249,15 +264,56 @@ impl RenderSurface for SkiaRenderer {
     }
 
     fn finish_rendering(&mut self) -> Result<(), Box<dyn Error>> {
+        if let Some(error) = self.draw_error.take() {
+            return Err(Box::new(error));
+        }
         if let Some(drawable) = &mut self.drawable {
+            drawable.activate()?;
             drawable.gr_context.flush_and_submit();
             drawable.gl_surface.swap_buffers(&drawable.gl_context)?;
         }
         Ok(())
     }
+
+    fn close(&mut self) -> Result<(), Box<dyn Error>> {
+        if let Some(drawable) = self.drawable.take() {
+            drawable.close()?;
+        }
+        Ok(())
+    }
+}
+
+impl Drop for SkiaRenderer {
+    fn drop(&mut self) {
+        // Explicit close returns the error to the host. An implicit drop
+        // still needs to release or abandon resources under the same rules.
+        let _ = self.close();
+    }
 }
 
 impl Drawable {
+    fn activate(&self) -> Result<(), Errors> {
+        // Each context belongs to a single window surface for its lifetime.
+        if !self.gl_context.is_current() {
+            self.gl_context
+                .make_current(&self.gl_surface)
+                .map_err(Errors::FailedToActivateContext)?;
+        }
+        Ok(())
+    }
+
+    fn close(mut self) -> Result<(), Box<dyn Error>> {
+        if let Err(error) = self.activate() {
+            // Skia must not delete GL objects in another window's context.
+            self.gr_context.abandon();
+            return Err(Box::new(error));
+        }
+        drop(self.surface);
+        drop(self.gr_context);
+        self.gl_context.make_not_current()?;
+        Ok(())
+    }
+
     fn new(
         window: &Window,
         gl_config: &Config,
@@ -308,25 +364,52 @@ impl Drawable {
                 )))
             }
         };
-        gl::load_with(|symbol| {
-            CString::new(symbol)
-                .map(|symbol| gl_config.display().get_proc_address(symbol.as_c_str()))
-                .unwrap_or(std::ptr::null())
-        });
-        let interface = match sb::gpu::gl::Interface::new_load_with_cstr(|s| {
-            gl_config.display().get_proc_address(s)
-        }) {
-            None => return Err(Box::new(Errors::FailedToCreateInterface)),
-            Some(d) => d,
+        let target = Self::create_skia_target(gl_config, width, height);
+        let (surface, gr_context, framebuffer_info) = match target {
+            Ok(target) => target,
+            Err(error) => {
+                gl_context.make_not_current()?;
+                return Err(error);
+            }
         };
+        Ok(Self {
+            surface,
+            gr_context,
+            gl_context,
+            gl_surface,
+            framebuffer_info,
+        })
+    }
+
+    fn create_skia_target(
+        gl_config: &Config,
+        width: NonZeroU32,
+        height: NonZeroU32,
+    ) -> Result<(Surface, gpu::DirectContext, FramebufferInfo), Box<dyn Error>> {
+        let display = gl_config.display();
+        let interface =
+            match sb::gpu::gl::Interface::new_load_with_cstr(|s| display.get_proc_address(s)) {
+                None => return Err(Box::new(Errors::FailedToCreateInterface)),
+                Some(d) => d,
+            };
         let mut gr_context = match sb::gpu::direct_contexts::make_gl(interface, None) {
             None => return Err(Box::new(Errors::FailedToCreateDirectContext)),
             Some(d) => d,
         };
 
         let fb_info = {
-            let mut fboid: ::gl::types::GLint = 0;
-            unsafe { ::gl::GetIntegerv(::gl::FRAMEBUFFER_BINDING, &mut fboid) };
+            // Resolve this single query from the active display. A global GL
+            // function table could belong to a different window or driver.
+            let address = display.get_proc_address(CStr::from_bytes_with_nul(b"glGetIntegerv\0")?);
+            if address.is_null() {
+                return Err(Box::new(Errors::FailedToCreateInterface));
+            }
+            type GetInteger = unsafe extern "system" fn(gl::types::GLenum, *mut gl::types::GLint);
+            let mut fboid = 0;
+            unsafe {
+                let get_integer: GetInteger = std::mem::transmute(address);
+                get_integer(gl::FRAMEBUFFER_BINDING, &mut fboid);
+            }
 
             let fboid = fboid
                 .try_into()
@@ -338,13 +421,7 @@ impl Drawable {
             }
         };
         let surface = wrap_surface(&mut gr_context, gl_config, fb_info, width, height)?;
-        Ok(Self {
-            surface,
-            gl_surface,
-            gr_context,
-            gl_context,
-            framebuffer_info: fb_info,
-        })
+        Ok((surface, gr_context, fb_info))
     }
 }
 
@@ -408,9 +485,27 @@ fn wrap_surface(
 }
 
 impl SkiaRenderer {
-    pub fn canvas(&mut self) -> Option<&Canvas> {
-        self.drawable
-            .as_mut()
-            .map(|drawable| drawable.surface.canvas())
+    /// Gets the active canvas, or no canvas before the first positive resize.
+    /// Finish using it before activating another window on this thread.
+    pub fn canvas(&mut self) -> Result<Option<&Canvas>, Errors> {
+        let Some(drawable) = &mut self.drawable else {
+            return Ok(None);
+        };
+        drawable.activate()?;
+        Ok(Some(drawable.surface.canvas()))
+    }
+
+    fn drawing_canvas(&mut self) -> Option<&Canvas> {
+        if self.draw_error.is_some() {
+            return None;
+        }
+        let drawable = self.drawable.as_mut()?;
+        if let Err(error) = drawable.activate() {
+            // Renderer primitives are infallible. Propagate the first failure
+            // at finish_rendering before this frame can be presented.
+            self.draw_error = Some(error);
+            return None;
+        }
+        Some(drawable.surface.canvas())
     }
 }
