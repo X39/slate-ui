@@ -123,14 +123,28 @@ impl Component for Panel {
     fn arrange(&mut self, given: Size<f32>, scale: ScaleScope) -> Size<f32> {
         (self.width, self.height) = logical_size(given, scale);
         if let Some(button) = &mut self.button {
-            self.button_x = (self.width-144.)/2.;
-            self.button_y = self.height-60.;
-            button.arrange(Size::new_units(144.,44.),scale);
             let area = (self.width - 16.).max(0.);
-            let arranged = self.zero.arrange(Size::new_units(area, LABEL_LINE_HEIGHT),scale);
-            self.zero_x = (self.width-logical_size(arranged,scale).0)/2.;
-            self.zero_y = (16.+LABEL_LINE_HEIGHT+self.button_y-LABEL_LINE_HEIGHT)/2.;
-            self.caption.arrange(Size::new_units(area,LABEL_LINE_HEIGHT),scale);
+            let width = area.min(144.);
+            let button_top = self.height - 16. - 44.;
+            let required = logical_size(button.measure(given,scale),scale).0;
+            let show_button = width >= required && button_top >= LABEL_LINE_HEIGHT + 16.;
+            let caption_bottom = 16. + LABEL_LINE_HEIGHT;
+            let show_caption = if show_button {
+                button_top - caption_bottom >= LABEL_LINE_HEIGHT + 16.
+            } else {
+                (self.height-LABEL_LINE_HEIGHT)/2. >= caption_bottom + 8.
+            };
+            let upper = if show_caption && show_button {caption_bottom} else {0.};
+            let lower = if show_button {button_top} else {self.height};
+            self.zero_y = (upper + lower - LABEL_LINE_HEIGHT)/2.;
+            let value_size = self.zero.arrange(Size::new_units(area,self.height.min(LABEL_LINE_HEIGHT)),scale);
+            self.zero_x = (self.width-logical_size(value_size,scale).0)/2.;
+            let caption_size = if show_caption {Size::new_units(area,LABEL_LINE_HEIGHT)} else {Size::new_units(0.,0.)};
+            self.caption.arrange(caption_size,scale);
+            self.button_x = (self.width-width)/2.;
+            self.button_y = button_top;
+            let button_size=if show_button {Size::new_units(width,44.)} else {Size::new_units(0.,0.)};
+            button.arrange(button_size,scale);
             return given;
         }
         let inner_width = (self.width - 8.0).max(0.0);

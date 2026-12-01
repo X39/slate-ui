@@ -4,5 +4,6 @@
         <TextBlock Text="Counter"/>
         <TextBlock Text="value"></TextBlock>
     </app:Caption>
-    <app:Zero/>
+    <TextBlock Text="{Binding value}"/>
+    <Button Text="Increment counter" onClick="{Callback increment}"/>
 </app:CounterView>

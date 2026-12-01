@@ -7,10 +7,13 @@ mod view;
 use view::*;
 #[cfg(test)]
 use caption::Caption;
-use slate_ui::components::{TextBlock, TextMetrics, LABEL_LINE_HEIGHT};
+#[cfg(test)]
+use slate_ui::components::{TextBlock, TextMetrics};
+#[cfg(test)]
 use slate_ui::sxml::parser::SlateContext;
-use slate_ui::sxml::parser::SLATE_NAMESPACE;
-use slate_ui::{Color, Component, Length, Renderer, ScaleScope, Size};
+use slate_ui::{Component, Length, Renderer, ScaleScope, Size};
+#[cfg(test)]
+use slate_ui::Color;
 use std::rc::Rc;
 
 #[cfg(test)]
@@ -113,11 +116,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         })?));
     }
     let registry = Rc::new(counter_context(Rc::new(SkiaTextMetrics::system()?)));
+    let model=Rc::new(model::CounterModel::new());
     let mounted = Rc::new(std::cell::Cell::new(None));
     let mut builder = AppBuilder::new();
     if let Some(path) = replacement {
         let registry = registry.clone();
         let mounted = mounted.clone();
+        let model=model.clone();
         let mut pending = Some(path);
         builder = builder.on_resized(move |app, handle, width, height| {
             if Some(handle) == mounted.get() && height > width {
@@ -125,7 +130,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     let label = path.to_string_lossy();
                     match std::fs::read_to_string(&path) {
                         Ok(xml) => {
-                            if let Err(error) = app.load_and_mount(handle, &registry, &label, &xml)
+                            if let Err(error) = app.load_and_mount_bound(handle, &registry, &label, &xml, model.as_ref())
                             {
                                 eprintln!("{error}");
                             }
@@ -142,9 +147,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             if let Some(path) = &initial {
                 let xml = std::fs::read_to_string(path)
                     .map_err(|e| format!("{}: {e}", path.display()))?;
-                app.load_and_mount(handle, &registry, &path.to_string_lossy(), &xml)?;
+                app.load_and_mount_bound(handle, &registry, &path.to_string_lossy(), &xml,model.as_ref())?;
             } else {
-                app.load_and_mount(handle, &registry, "counter.sxml", COUNTER_DOCUMENT)?;
+                app.load_and_mount_bound(handle, &registry, "counter.sxml", COUNTER_DOCUMENT,model.as_ref())?;
             }
             mounted.set(Some(handle));
             Ok(())
@@ -168,6 +173,7 @@ fn main() -> std::process::ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+    const STATIC_DOCUMENT: &str=include_str!("retained_counter/static_counter.sxml");
 
     struct FixedMetrics;
     impl TextMetrics for FixedMetrics {
@@ -219,12 +225,12 @@ mod tests {
 
     #[test]
     fn caption_order_positions_and_truncation_follow_source() {
-        let swapped = COUNTER_DOCUMENT
+        let swapped = STATIC_DOCUMENT
             .replace("Text=\"Counter\"", "Text=\"temp\"")
             .replace("Text=\"value\"", "Text=\"Counter\"")
             .replace("Text=\"temp\"", "Text=\"value\"");
         for (xml, expected, first_width) in [
-            (COUNTER_DOCUMENT, ["Counter", "value"], 49.),
+            (STATIC_DOCUMENT, ["Counter", "value"], 49.),
             (&swapped, ["value", "Counter"], 35.),
         ] {
             for (width, height, density) in [(480., 320., 1.), (320., 480., 1.), (480., 320., 1.75)]
@@ -252,7 +258,7 @@ mod tests {
                 }
             }
         }
-        let long = COUNTER_DOCUMENT
+        let long = STATIC_DOCUMENT
             .replace("Text=\"Counter\"", "Text=\"é日ablong\"")
             .replace("Text=\"value\"", "Text=\"x\"");
         let frame = record_document(&long, 88., 320., 1.);
@@ -261,10 +267,10 @@ mod tests {
             (frame.words[0].text.as_str(), frame.words[0].x),
             ("é日a", 34.0)
         );
-        assert!(record_document(COUNTER_DOCUMENT, 480., 150., 1.)
+        assert!(record_document(STATIC_DOCUMENT, 480., 150., 1.)
             .words
             .is_empty());
-        assert!(record_document(COUNTER_DOCUMENT, 63., 320., 1.)
+        assert!(record_document(STATIC_DOCUMENT, 63., 320., 1.)
             .words
             .is_empty());
     }
@@ -273,7 +279,7 @@ mod tests {
     fn embedded_text_literal_controls_caption_ink() {
         for word in ["Counter", "Changed"] {
             let frame = record_document(
-                &COUNTER_DOCUMENT.replace("Text=\"Counter\"", &format!("Text=\"{word}\"")),
+                &STATIC_DOCUMENT.replace("Text=\"Counter\"", &format!("Text=\"{word}\"")),
                 480.,
                 320.,
                 1.,
@@ -289,7 +295,7 @@ mod tests {
     fn embedded_document_supplies_the_four_zero_strokes() {
         let scale = ScaleScope::new(480, 320, 1.0, 1.0);
         let mut root = counter_context(Rc::new(FixedMetrics))
-            .load("counter.sxml", COUNTER_DOCUMENT)
+            .load("counter.sxml", STATIC_DOCUMENT)
             .unwrap();
         root.arrange(Size::new_units(480.0, 320.0), scale);
         let mut recorder = RecordingRenderer::default();
@@ -308,7 +314,7 @@ mod tests {
         register_view(&mut missing);
         TextBlock::register(&mut missing, Rc::new(FixedMetrics));
         let error = missing
-            .load("counter.sxml", COUNTER_DOCUMENT)
+            .load("counter.sxml", STATIC_DOCUMENT)
             .err()
             .unwrap();
         assert!(error.to_string().contains("app:Zero"));
@@ -447,9 +453,9 @@ mod bound_tests {
             assert_eq!((button.x,button.y,button.color),(x*d,y*d,Color::from_rgb(0x26,0x3b,0x50)));
             assert_eq!(frame.words[3].color,Color::WHITE);
             assert!((frame.words[3].x+(6.*17./2.)*d-w*d/2.).abs() <= 1.);
-            assert!((frame.words[2].baseline-(y-24.+12.)*d).abs() <= 1.);
+            assert!((frame.words[2].baseline-(y-42.+12.)*d).abs() <= 1.);
         }
-        for (w,h,words) in [(480.,155.,vec!["0","Increment counter"]),(120.,320.,vec!["Counter","va","0"]),(480.,120.,vec!["0"])] {
+        for (w,h,words) in [(480.,155.,vec!["0","Increment counter"]),(120.,320.,vec!["Counter","v","0"]),(480.,120.,vec!["0"])] {
             let frame=arrange_frame(&mut *root,w,h,1.);
             assert_eq!(frame.words.iter().map(|w|w.text.as_str()).collect::<Vec<_>>(),words);
             if !words.contains(&"Increment counter") {
@@ -460,13 +466,10 @@ mod bound_tests {
         }
         assert_eq!(arrange_frame(&mut *root,480.,320.,1.).words.len(),4);
     }
-    fn bound_source() -> String {
-        COUNTER_DOCUMENT.replace("<app:Zero/>", r#"<TextBlock Text="{Binding value}"/><Button Text="Increment counter" onClick="{Callback increment}"/>"#)
-    }
     #[test]
     fn pointer_bound_view() {
         let model=CounterModel::new();
-        let view=counter_context(Rc::new(Metrics)).load_bound("bound",&bound_source(),&model);
+        let view=counter_context(Rc::new(Metrics)).load_bound("bound",COUNTER_DOCUMENT,&model);
         let mut root=view.unwrap().root;
         let scale=ScaleScope::new(480,320,1.,1.);
         let size=Size::new_units(480.,320.);

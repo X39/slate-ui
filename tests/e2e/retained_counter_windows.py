@@ -132,7 +132,8 @@ class RetainedCounterTest(unittest.TestCase):
     def setUpClass(cls):
         checked(api("SetThreadDpiAwarenessContext", W.HANDLE, W.HANDLE)(-4))
         cls.executable = build_example()
-        cls.document = (ROOT / "examples/counter.sxml").read_text(encoding="utf-8")
+        cls.static_path = ROOT / "examples/retained_counter/static_counter.sxml"
+        cls.document = cls.static_path.read_text(encoding="utf-8")
 
     def test_mask_negative_controls(self):
         expected = ("Counter", "value")
@@ -208,7 +209,7 @@ class RetainedCounterTest(unittest.TestCase):
             check_words(self, band, words, self.scale)
 
     def lifecycle(self, args=(), portrait_words=("Counter","value"), rejection=None):
-        self.process = subprocess.Popen([self.executable, *args], cwd=ROOT, stderr=subprocess.PIPE,
+        self.process = subprocess.Popen([self.executable, '--initial', self.static_path, *args], cwd=ROOT, stderr=subprocess.PIPE,
                                         text=True, encoding="utf-8")
         def cleanup():
             if self.process.poll() is None:
@@ -265,6 +266,7 @@ class RetainedCounterTest(unittest.TestCase):
             doc = Path(directory) / "swapped.sxml"
             swapped = self.document.replace('Text="Counter"', 'Text="value"',1)
             swapped = swapped.replace('Text="value"></TextBlock>', 'Text="Counter"></TextBlock>')
+            self.assertNotEqual(swapped, self.document)
             doc.write_text(swapped, encoding="utf-8")
             self.lifecycle(("--replacement",doc),("value","Counter"))
 
@@ -272,6 +274,7 @@ class RetainedCounterTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             doc = Path(directory) / "rejected.sxml"
             bad = self.document.replace('Text="Counter"', 'Text="Changed"').replace('<app:Zero/>','<app:Missing/>')
+            self.assertNotEqual(bad, self.document)
             doc.write_text(bad, encoding="utf-8")
             self.lifecycle(("--replacement",doc), rejection=f"{doc}:7:6: app:Missing: unregistered element {{urn:slate-ui:counter}}Missing")
 
@@ -280,6 +283,7 @@ class RetainedCounterTest(unittest.TestCase):
             doc = Path(directory) / "initial.sxml"
             for bad, detail in [("<", "1:2: EOF:"), (self.document.replace("<app:Zero/>","<app:Missing/>"),
                     "7:6: app:Missing: unregistered element {urn:slate-ui:counter}Missing")]:
+                self.assertNotEqual(bad, self.document)
                 doc.write_text(bad,encoding="utf-8")
                 result = subprocess.run([self.executable,"--initial",doc],cwd=ROOT,
                                         capture_output=True,text=True,encoding="utf-8",timeout=10)
