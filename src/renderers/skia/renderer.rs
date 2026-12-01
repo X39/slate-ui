@@ -17,11 +17,11 @@ use skia_safe::{gpu, Canvas, ColorType, Surface};
 use std::convert::TryInto;
 use std::error::Error;
 use std::ffi::CString;
-use std::fmt::{Display, Formatter};
+use std::fmt::Formatter;
 use std::num::NonZeroU32;
 use winit::dpi::{LogicalSize, Size};
-use winit::event_loop::{ActiveEventLoop, EventLoop};
-use winit::raw_window_handle::HasRawWindowHandle;
+use winit::event_loop::ActiveEventLoop;
+use winit::raw_window_handle::HasWindowHandle;
 use winit::window::{Window, WindowAttributes, WindowId};
 
 #[derive(Debug)]
@@ -31,6 +31,8 @@ pub enum Errors {
     FailedToCreateGlSurface(Box<dyn Error>),
     FailedToCreateGlContextForSurface(Box<dyn Error>),
     FailedToCreateInterface,
+    FailedToCreateDirectContext,
+    InvalidFramebufferBinding,
     InvalidDrawableSize,
     FailedToWrapBackendTarget,
 }
@@ -50,6 +52,8 @@ impl std::fmt::Display for Errors {
                 write!(f, "Failed to create gl context for surface ({})", err)
             }
             Errors::FailedToCreateInterface => write!(f, "Failed to create interface"),
+            Errors::FailedToCreateDirectContext => write!(f, "Failed to create Skia GL context"),
+            Errors::InvalidFramebufferBinding => write!(f, "Invalid framebuffer binding"),
             Errors::InvalidDrawableSize => write!(f, "Invalid drawable size"),
             Errors::FailedToWrapBackendTarget => write!(f, "Failed to wrap backend target"),
         }
@@ -67,11 +71,6 @@ pub struct SkiaRenderer {
     num_samples: usize,
     stencil_size: usize,
 }
-#[cfg(feature = "disable")]
-pub struct SkiaRenderer {
-    pub surface: Surface,
-}
-
 impl Renderer for SkiaRenderer {
     fn draw_rectangle(
         &mut self,
@@ -141,10 +140,10 @@ impl RenderSurface for SkiaRenderer {
             None => return Err(Box::new(Errors::FailedToCreateWindow)),
             Some(d) => d,
         };
-        let raw_window_handle = match window.raw_window_handle() {
-            Ok(d) => d,
-            Err(e) => return Err(Box::new(e)),
-        };
+        let raw_window_handle = window
+            .window_handle()
+            .map_err(|error| Box::new(error) as Box<dyn Error>)?
+            .as_raw();
 
         let context_attributes = ContextAttributesBuilder::new().build(Some(raw_window_handle));
         let fallback_context_attributes = ContextAttributesBuilder::new()
@@ -171,10 +170,14 @@ impl RenderSurface for SkiaRenderer {
             }
         };
         let (width, height): (u32, u32) = window.inner_size().into();
+        let width_non_zero = NonZeroU32::new(width)
+            .ok_or_else(|| Box::new(Errors::InvalidDrawableSize) as Box<dyn Error>)?;
+        let height_non_zero = NonZeroU32::new(height)
+            .ok_or_else(|| Box::new(Errors::InvalidDrawableSize) as Box<dyn Error>)?;
         let attrs = SurfaceAttributesBuilder::<WindowSurface>::new().build(
             raw_window_handle,
-            NonZeroU32::new(width).unwrap(),
-            NonZeroU32::new(height).unwrap(),
+            width_non_zero,
+            height_non_zero,
         );
         let gl_surface = unsafe {
             match gl_config
@@ -193,10 +196,10 @@ impl RenderSurface for SkiaRenderer {
                 )))
             }
         };
-        gl::load_with(|s| {
-            gl_config
-                .display()
-                .get_proc_address(CString::new(s).unwrap().as_c_str())
+        gl::load_with(|symbol| {
+            CString::new(symbol)
+                .map(|symbol| gl_config.display().get_proc_address(symbol.as_c_str()))
+                .unwrap_or(std::ptr::null())
         });
         let interface = match sb::gpu::gl::Interface::new_load_with_cstr(|s| {
             gl_config.display().get_proc_address(s)
@@ -205,7 +208,7 @@ impl RenderSurface for SkiaRenderer {
             Some(d) => d,
         };
         let mut gr_context = match sb::gpu::direct_contexts::make_gl(interface, None) {
-            None => return Err(Box::new(Errors::FailedToCreateWindow)),
+            None => return Err(Box::new(Errors::FailedToCreateDirectContext)),
             Some(d) => d,
         };
 
@@ -213,8 +216,11 @@ impl RenderSurface for SkiaRenderer {
             let mut fboid: ::gl::types::GLint = 0;
             unsafe { ::gl::GetIntegerv(::gl::FRAMEBUFFER_BINDING, &mut fboid) };
 
+            let fboid = fboid
+                .try_into()
+                .map_err(|_| Box::new(Errors::InvalidFramebufferBinding) as Box<dyn Error>)?;
             FramebufferInfo {
-                fboid: fboid.try_into().unwrap(),
+                fboid,
                 format: skia_safe::gpu::gl::Format::RGBA8.into(),
                 ..Default::default()
             }
@@ -223,8 +229,12 @@ impl RenderSurface for SkiaRenderer {
         let stencil_size = gl_config.stencil_size() as usize;
         let size = window.inner_size();
         let size = (
-            size.width.try_into().expect("Could not convert width"),
-            size.height.try_into().expect("Could not convert height"),
+            size.width
+                .try_into()
+                .map_err(|_| Box::new(Errors::InvalidDrawableSize) as Box<dyn Error>)?,
+            size.height
+                .try_into()
+                .map_err(|_| Box::new(Errors::InvalidDrawableSize) as Box<dyn Error>)?,
         );
         let backend_render_target =
             backend_render_targets::make_gl(size, num_samples, stencil_size, fb_info);
@@ -237,7 +247,7 @@ impl RenderSurface for SkiaRenderer {
             None,
             None,
         ) {
-            None => return Err(Box::new(Errors::FailedToCreateWindow)),
+            None => return Err(Box::new(Errors::FailedToWrapBackendTarget)),
             Some(d) => d,
         };
 
@@ -299,7 +309,6 @@ impl RenderSurface for SkiaRenderer {
 }
 
 impl SkiaRenderer {
-    #[cfg(feature = "skia-gl")]
     fn wrap_surface(&mut self, width: u32, height: u32) -> Result<Surface, Box<dyn Error>> {
         let width: i32 = width
             .try_into()
@@ -323,39 +332,7 @@ impl SkiaRenderer {
         )
         .ok_or_else(|| Box::new(Errors::FailedToWrapBackendTarget) as Box<dyn Error>)
     }
-    #[cfg(feature = "skia-gl")]
     pub fn canvas(&mut self) -> &Canvas {
         self.surface.canvas()
-    }
-    #[cfg(disable)]
-    pub fn canvas(&mut self) -> &Canvas {
-        self.surface.canvas()
-    }
-    #[cfg(disable)]
-    pub fn new<'a>(width: f32, height: f32) -> Result<SkiaRenderer, Errors> {
-        let size = ISize::new(width as i32, height as i32);
-        use skia_safe::surfaces;
-        let surface = surfaces::raster_n32_premul(size).unwrap();
-
-        Ok(SkiaRenderer { surface })
-    }
-
-    #[cfg(disable)]
-    pub unsafe fn save(&mut self, path: &Path) {
-        use std::{fs, io::Write};
-        let image = self.surface.image_snapshot();
-        let data = image
-            .encode(
-                &mut self.surface.direct_context(),
-                EncodedImageFormat::PNG,
-                None,
-            )
-            .unwrap();
-        fs::create_dir_all(path.parent().unwrap()).expect("failed to create directory");
-        assert_eq!(path.extension().unwrap(), "png");
-
-        let mut file = fs::File::create(path).expect("failed to create file");
-        file.write_all(data.as_bytes())
-            .expect("failed to write to file");
     }
 }

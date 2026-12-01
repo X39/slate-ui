@@ -38,7 +38,11 @@ impl AppWindow {
             })
             .unwrap_or((0, 0, 1.0));
         let state = if id.is_some() && render_surface.is_some() {
-            WindowState::Live
+            if width == 0 || height == 0 {
+                WindowState::Suspended
+            } else {
+                WindowState::Live
+            }
         } else {
             WindowState::Vacant
         };
@@ -58,8 +62,10 @@ impl AppWindow {
     pub fn mount(&mut self, root: Box<dyn Component>) {
         self.root = Some(root);
         self.layout_root();
-        if let Some(surface) = self.render_surface.as_ref() {
-            surface.request_redraw();
+        if self.is_live() {
+            if let Some(surface) = self.render_surface.as_ref() {
+                surface.request_redraw();
+            }
         }
     }
 
@@ -67,10 +73,14 @@ impl AppWindow {
         self.state == WindowState::Live
     }
 
+    pub(crate) fn is_operable(&self) -> bool {
+        matches!(self.state, WindowState::Live | WindowState::Suspended)
+    }
+
     pub(crate) fn is_active(&self) -> bool {
         matches!(
             self.state,
-            WindowState::Live | WindowState::Closing | WindowState::Failed
+            WindowState::Live | WindowState::Suspended | WindowState::Closing | WindowState::Failed
         )
     }
 
@@ -79,7 +89,7 @@ impl AppWindow {
     }
 
     pub(crate) fn begin_close(&mut self) {
-        if self.state == WindowState::Live {
+        if self.is_operable() {
             self.state = WindowState::Closing;
             self.render_surface = None;
         }
@@ -104,12 +114,13 @@ impl AppWindow {
     }
 
     pub fn resize(&mut self, width: u32, height: u32) -> Result<(), SurfaceError> {
-        if !self.is_live() {
+        if !self.is_operable() {
             return Ok(());
         }
         self.window_width_px = width as usize;
         self.window_height_px = height as usize;
         if width == 0 || height == 0 {
+            self.state = WindowState::Suspended;
             return Ok(());
         }
         if let Some(surface) = self.render_surface.as_mut() {
@@ -118,6 +129,7 @@ impl AppWindow {
                 return Err(SurfaceError::new(SurfaceOperation::ResizeSurface, error));
             }
         }
+        self.state = WindowState::Live;
         self.layout_root();
         if let Some(surface) = self.render_surface.as_ref() {
             surface.request_redraw();

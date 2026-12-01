@@ -184,14 +184,14 @@ impl App {
     fn resolve(&self, handle: WindowHandle) -> Result<&AppWindow, AppError> {
         self.windows
             .get(handle.index)
-            .filter(|window| window.is_live() && window.generation == handle.generation)
+            .filter(|window| window.is_operable() && window.generation == handle.generation)
             .ok_or(AppError::StaleWindowHandle)
     }
 
     fn resolve_mut(&mut self, handle: WindowHandle) -> Result<&mut AppWindow, AppError> {
         self.windows
             .get_mut(handle.index)
-            .filter(|window| window.is_live() && window.generation == handle.generation)
+            .filter(|window| window.is_operable() && window.generation == handle.generation)
             .ok_or(AppError::StaleWindowHandle)
     }
 
@@ -211,7 +211,7 @@ impl App {
         let window = self
             .windows
             .get_mut(handle.index)
-            .filter(|window| window.is_live() && window.generation == handle.generation)
+            .filter(|window| window.is_operable() && window.generation == handle.generation)
             .ok_or(AppError::StaleWindowHandle)?;
         window.mount(root);
         Ok(())
@@ -243,7 +243,7 @@ impl App {
         let Some(index) = self.find_window_index(window_id) else {
             return Ok(false);
         };
-        if !self.windows[index].is_live() {
+        if !self.windows[index].is_operable() {
             if matches!(event, WindowEvent::Destroyed) {
                 return Ok(self.destroy_window(window_id));
             }
