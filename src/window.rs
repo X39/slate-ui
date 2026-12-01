@@ -19,12 +19,16 @@ struct MountObservers {
     _subscriptions: Vec<crate::Subscription>,
 }
 
-pub struct AppWindow {
+struct Mount {
     observers: Option<MountObservers>,
+    root: Box<dyn Component>,
+}
+
+pub struct AppWindow {
     pub(crate) id: Option<WindowId>,
     pub(crate) generation: usize,
     pub(crate) render_surface: Option<Box<dyn RenderSurface>>,
-    root: Option<Box<dyn Component>>,
+    mounted: Option<Mount>,
     state: WindowState,
     pub window_width_px: usize,
     pub window_height_px: usize,
@@ -57,8 +61,7 @@ impl AppWindow {
         AppWindow {
             id,
             render_surface,
-            root: None,
-            observers: None,
+            mounted: None,
             state,
             generation,
             window_height_px: height,
@@ -69,8 +72,7 @@ impl AppWindow {
     }
 
     pub fn mount(&mut self, root: Box<dyn Component>) {
-        self.observers = None;
-        self.root = Some(root);
+        self.mounted = Some(Mount { root, observers: None });
         self.layout_root();
         self.request_redraw();
     }
@@ -80,6 +82,7 @@ impl AppWindow {
         view: crate::sxml::parser::BoundView,
         wake: impl Fn(Arc<()>) + 'static,
     ) {
+        self.mounted = None;
         let identity = Arc::new(());
         let dirty = Rc::new(Cell::new(false));
         let invalidate: Rc<dyn Fn()> = {
@@ -96,18 +99,18 @@ impl AppWindow {
             .iter()
             .map(|p| p.observe(invalidate.clone()))
             .collect();
-        self.mount(view.root);
-        self.observers = Some(MountObservers {
+        let observers = Some(MountObservers {
             identity,
             dirty,
             _subscriptions: subscriptions,
         });
+        self.mounted = Some(Mount {root: view.root, observers});
+        self.layout_root();
+        self.request_redraw();
     }
 
     pub(crate) fn binding_wake(&self, identity: &Arc<()>) {
-        if self
-            .observers
-            .as_ref()
+        if self.mounted.as_ref().and_then(|m| m.observers.as_ref())
             .is_some_and(|o| Arc::ptr_eq(identity, &o.identity) && o.dirty.get())
         {
             self.request_redraw();
@@ -156,7 +159,7 @@ impl AppWindow {
     pub(crate) fn destroy(&mut self) -> Result<(), SurfaceError> {
         self.state = WindowState::Vacant;
         self.id = None;
-        self.root = None;
+        self.mounted = None;
         self.release_surface()
     }
 
@@ -238,12 +241,12 @@ impl AppWindow {
         if self.window_width_px == 0 || self.window_height_px == 0 {
             return;
         }
-        if let Some(o) = &self.observers {
+        if let Some(o) = self.mounted.as_ref().and_then(|m| m.observers.as_ref()) {
             o.dirty.set(false);
         }
         let size = self.window_size_in_units();
         let scale = self.scale_scope();
-        if let Some(root) = self.root.as_mut() {
+        if let Some(Mount {root, ..}) = self.mounted.as_mut() {
             root.measure(size, scale);
             root.arrange(size, scale);
         }
@@ -262,10 +265,10 @@ impl AppWindow {
             return Ok(());
         }
         let scale = self.scale_scope();
-        if self.observers.as_ref().is_some_and(|o| o.dirty.get()) {
+        if self.mounted.as_ref().and_then(|m| m.observers.as_ref()).is_some_and(|o| o.dirty.get()) {
             self.layout_root();
         }
-        let (Some(root), Some(surface)) = (self.root.as_ref(), self.render_surface.as_mut()) else {
+        let (Some(Mount {root, ..}), Some(surface)) = (self.mounted.as_ref(), self.render_surface.as_mut()) else {
             return Ok(());
         };
         if let Err(error) = surface.start_rendering() {
