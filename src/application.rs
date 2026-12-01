@@ -363,6 +363,10 @@ mod tests {
         include!("application/replacement_tests.rs");
     }
 
+    mod binding_tests {
+        include!("application/binding_tests.rs");
+    }
+
     struct FakeSurface {
         id: WindowId,
         counts: Rc<Counts>,
