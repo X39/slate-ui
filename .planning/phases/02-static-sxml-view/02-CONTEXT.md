@@ -6,7 +6,7 @@ Load the static counter view from a validated document, including a component de
 </domain>
 <decisions>
 ### Built-in namespace
-- D-02: The sole built-in SXML namespace is `http://slate-ui.dev/schema`. Correct the sample with the www spelling. An element in the www namespace produces an unknown-namespace diagnostic with its source location. — **Reversibility:** costly — the namespace is part of every consumer document.
+- **D-02:** The sole built-in SXML namespace is `http://slate-ui.dev/schema`. Correct the sample with the www spelling. An element in the www namespace produces an unknown-namespace diagnostic with its source location. — **Reversibility:** costly — the namespace is part of every consumer document.
 
 ### Decided autonomously
 - Test default and prefixed namespace declarations, including two prefixes for the same URI.

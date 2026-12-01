@@ -41,7 +41,7 @@ Plans:
 **UI hint**: yes
 
 ### Phase 2: Static SXML View
-**Goal**: A developer can express and safely replace the sample's static component tree in SXML, including an application-defined Rust component.
+**Goal**: As a Rust application developer, I want to express the sample’s static component tree in SXML, including an application-defined Rust component, so that I can safely replace the displayed view.
 **Mode:** mvp
 **Depends on**: Phase 1
 **Requirements**: SXML-01, SXML-02, SXML-03
@@ -50,8 +50,13 @@ Plans:
   2. SXML can resolve a registered application-defined Rust component by namespace and local name and mount it within the visible sample.
   3. Malformed XML, unknown elements or attributes, and invalid property values return diagnostics that identify the source location and offending construct.
   4. Loading a broken replacement leaves the previously mounted view visible and usable.
-**Plans**: TBD
+**Plans**: 4 plans
 **UI hint**: yes
+
+- [ ] 02-01-PLAN.md — Mount the registered application numeral from a checked-in document.
+- [ ] 02-02-PLAN.md — Diagnose invalid XML, namespaces and typed properties at the source.
+- [ ] 02-03-PLAN.md — Render literal caption words with the approved geometry and overflow behavior.
+- [ ] 02-04-PLAN.md — Verify atomic replacement and the actual Windows desktop lifecycle.
 
 ### Phase 3: Bound Counter Interaction
 **Goal**: The SXML counter observes typed Rust state and invokes its command through public MVVM contracts while retaining the mounted view.
@@ -85,6 +90,6 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Retained Component Host | 4/4 | Complete    | 2026-12-01 |
-| 2. Static SXML View | 0/TBD | Not started | - |
+| 2. Static SXML View | 0/4 | Planned | - |
 | 3. Bound Counter Interaction | 0/TBD | Not started | - |
 | 4. Consumer Example and Reliability | 0/TBD | Not started | - |
