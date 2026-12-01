@@ -285,7 +285,7 @@ impl ApplicationHandler<EventLoopAttributes> for App {
 mod tests {
     use super::*;
     use crate::abstraction::Renderer;
-    use crate::{Color, Length, ScaleScope};
+    use crate::{Color, Component, Length, ScaleScope, Size};
     use std::cell::Cell;
     use std::rc::Rc;
 
@@ -345,6 +345,35 @@ mod tests {
         App::new(|_| unreachable!())
     }
 
+    fn synthetic_window_id(value: u64) -> WindowId {
+        assert_eq!(std::mem::size_of::<WindowId>(), std::mem::size_of::<u64>());
+        // Test-only IDs never cross into winit; they exercise registry equality and routing.
+        unsafe { std::mem::transmute::<u64, WindowId>(value) }
+    }
+
+    struct FakeRoot;
+
+    impl Component for FakeRoot {
+        fn measure(&self, available: Size<f32>, _scale: ScaleScope) -> Size<f32> {
+            available
+        }
+
+        fn arrange(&mut self, given: Size<f32>, _scale: ScaleScope) -> Size<f32> {
+            given
+        }
+
+        fn render(&self, renderer: &mut dyn Renderer, scale: ScaleScope) {
+            renderer.draw_rectangle(
+                scale,
+                Length::Units(0.0),
+                Length::Units(0.0),
+                Length::Units(1.0),
+                Length::Units(1.0),
+                Color::WHITE,
+            );
+        }
+    }
+
     #[test]
     fn stale_handle_cannot_reach_reused_slot() {
         let id = WindowId::dummy();
@@ -371,5 +400,59 @@ mod tests {
         assert!(app.close(original).is_err());
         assert_eq!(replacement_counts.draws.get(), 0);
         assert_eq!(replacement_counts.presents.get(), 0);
+    }
+
+    #[test]
+    fn late_window_events_are_harmless() {
+        let first_id = synthetic_window_id(101);
+        let second_id = synthetic_window_id(202);
+        let unknown_id = synthetic_window_id(303);
+        let first_counts = Rc::new(Counts::default());
+        let second_counts = Rc::new(Counts::default());
+        let mut app = test_app();
+        let first = app
+            .insert_surface(Box::new(FakeSurface {
+                id: first_id,
+                counts: first_counts.clone(),
+            }))
+            .unwrap();
+        let second = app
+            .insert_surface(Box::new(FakeSurface {
+                id: second_id,
+                counts: second_counts.clone(),
+            }))
+            .unwrap();
+        app.mount(first, Box::new(FakeRoot)).unwrap();
+        app.mount(second, Box::new(FakeRoot)).unwrap();
+
+        assert!(!app
+            .handle_window_event(unknown_id, WindowEvent::RedrawRequested)
+            .unwrap());
+        app.close(first).unwrap();
+        assert!(!app
+            .handle_window_event(
+                first_id,
+                WindowEvent::Resized(winit::dpi::PhysicalSize::new(320, 480)),
+            )
+            .unwrap());
+        assert!(!app
+            .handle_window_event(first_id, WindowEvent::RedrawRequested)
+            .unwrap());
+        assert!(!app
+            .handle_window_event(first_id, WindowEvent::Destroyed)
+            .unwrap());
+        assert_eq!(first_counts.draws.get(), 0);
+        assert_eq!(second_counts.draws.get(), 0);
+
+        assert!(!app
+            .handle_window_event(second_id, WindowEvent::RedrawRequested)
+            .unwrap());
+        assert_eq!(second_counts.draws.get(), 1);
+        assert_eq!(second_counts.presents.get(), 1);
+        assert!(app
+            .handle_window_event(second_id, WindowEvent::Destroyed)
+            .unwrap());
+        assert!(app.last_error.is_none());
+        assert_eq!(app.active_window_count(), 0);
     }
 }
