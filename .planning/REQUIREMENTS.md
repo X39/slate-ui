@@ -13,7 +13,7 @@
 
 - [x] **WIN-01**: A desktop application can mount its own root and see that content on the Skia surface. The root survives redraw and lays out correctly after a non-square resize.
 - [x] **WIN-02**: Closing a window, receiving a late event, or reusing its slot leaves other live content intact. A stale public handle cannot address the replacement window.
-- [ ] **WIN-03**: An application receives a diagnosable outcome for recoverable surface creation or presentation failures. Minimizing to zero drawable size and restoring the example has defined behavior.
+- [x] **WIN-03**: An application receives a diagnosable outcome for recoverable surface creation or presentation failures. Minimizing to zero drawable size and restoring the example has defined behavior.
 
 ### Declarative views
 
@@ -52,7 +52,7 @@ Phase ownership is recorded here and in [the roadmap](ROADMAP.md).
 | API-02 | Phase 1 | Complete |
 | WIN-01 | Phase 1 | Complete |
 | WIN-02 | Phase 1 | Complete |
-| WIN-03 | Phase 1 | Pending |
+| WIN-03 | Phase 1 | Complete |
 | SXML-01 | Phase 2 | Pending |
 | SXML-02 | Phase 2 | Pending |
 | SXML-03 | Phase 2 | Pending |

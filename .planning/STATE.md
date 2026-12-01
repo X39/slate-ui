@@ -5,16 +5,16 @@ milestone_name: Working SXML example
 current_phase: 01
 current_phase_name: Retained Component Host
 status: executing
-stopped_at: Completed 01-03-PLAN.md
-last_updated: "2026-12-01T14:00:17.309Z"
+stopped_at: Completed 01-04-PLAN.md
+last_updated: "2026-12-01T14:13:21.431Z"
 last_activity: 2026-12-01
 last_activity_desc: Phase 1 planned with public-contract, retained-host, lifecycle, and surface-recovery slices
-state_head: 8036ec7dff88395b856a82c42a7c25eeb7b89918
+state_head: 8dc4192b393e9c9170417dfbbb274b3208889494
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 4
-  completed_plans: 3
+  completed_plans: 4
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 01 (Retained Component Host) — READY TO EXECUTE
-Plan: 3 of 4 in current phase
+Plan: 4 of 4 in current phase
 Status: Ready to execute
 Last activity: 2026-12-01 — Phase 1 planned in four validated execution waves
 
@@ -46,6 +46,7 @@ No implementation plans have run yet.
 | Phase 01 P01 | 8min | 2 tasks | 12 files |
 | Phase 01 P02 | 4min | 2 tasks | 6 files |
 | Phase 01 P03 | 3min | 2 tasks | 2 files |
+| Phase 01-retained-component-host P04 | 10min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -64,6 +65,9 @@ Decisions are logged in PROJECT.md Key Decisions table. Current roadmap implicat
 - [Phase 01]: One AppWindow owns one boxed root and lays it out only on mount or positive size change.
 - [Phase 01]: Public handle operations require an in-bounds live slot with an exact generation match.
 - [Phase 01]: Unknown and closing-window native events are ignored except Destroyed, which vacates the matching slot.
+- [Phase 01-retained-component-host]: Surface failures retain a stable operation label and the original backend error through Error::source.
+- [Phase 01-retained-component-host]: Zero drawable size is a reversible suspended state; positive restore reuses the same surface and component root.
+- [Phase 01-retained-component-host]: Resize or present failure is terminal for that surface and later native work becomes a no-op.
 
 ### Pending Todos
 
@@ -82,6 +86,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-01T14:00:17.205Z
-Stopped at: Completed 01-03-PLAN.md
+Last session: 2026-12-01T14:13:21.330Z
+Stopped at: Completed 01-04-PLAN.md
 Resume file: None
