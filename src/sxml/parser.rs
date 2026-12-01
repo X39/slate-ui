@@ -244,6 +244,7 @@ impl SlateContext {
         let mut namespaces = Vec::new();
         let mut stack: Vec<Element> = Vec::new();
         let mut root = None;
+        let mut consumed = 0;
         loop {
             let start = reader.buffer_position();
             let (namespace, event) = reader
@@ -263,6 +264,13 @@ impl SlateContext {
                 })?;
             let end = reader.buffer_position().min(xml.len());
             let raw = xml.get(start..end).unwrap_or("");
+            // fast-xml reports one byte before the end for a final text event
+            // without a following '<'. Track its actual byte count through EOF.
+            match &event {
+                Event::Text(text) => consumed = start + text.len(),
+                Event::Eof => (),
+                _ => consumed = end,
+            }
             let empty = matches!(event, Event::Empty(_));
             match event {
                 Event::Start(tag) | Event::Empty(tag) => {
@@ -365,7 +373,7 @@ impl SlateContext {
                 }
                 Event::Eof => {
                     let eof = Token::new("EOF", xml.len());
-                    if start < xml.len() {
+                    if consumed < xml.len() {
                         return Err(eof.error("unterminated markup"));
                     }
                     if let Some(frame) = stack.last() {

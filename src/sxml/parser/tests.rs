@@ -85,6 +85,7 @@ fn whole_document_errors_locate_token_or_eof() {
 fn accepts_only_supported_declarations_and_nodes() {
     let registry = fixture_context();
     registry.load("ok", "<?xml version='1.0' encoding='utf-8' standalone='yes'?>\n<!-- before --><A></A><!-- after -->").unwrap();
+    registry.load("formatted", "<A/>\r\n").unwrap();
     for xml in [
         "",
         "  ",
