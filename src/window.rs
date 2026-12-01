@@ -62,6 +62,10 @@ impl AppWindow {
     pub fn mount(&mut self, root: Box<dyn Component>) {
         self.root = Some(root);
         self.layout_root();
+        self.request_redraw();
+    }
+
+    fn request_redraw(&self) {
         if self.is_live() {
             if let Some(surface) = self.render_surface.as_ref() {
                 surface.request_redraw();
@@ -144,9 +148,7 @@ impl AppWindow {
         }
         self.state = WindowState::Live;
         self.layout_root();
-        if let Some(surface) = self.render_surface.as_ref() {
-            surface.request_redraw();
-        }
+        self.request_redraw();
         Ok(())
     }
 
@@ -190,6 +192,11 @@ impl AppWindow {
     }
 
     pub fn redraw(&mut self) -> Result<(), SurfaceError> {
+        self.request_redraw();
+        Ok(())
+    }
+
+    pub(crate) fn draw_frame(&mut self) -> Result<(), SurfaceError> {
         if !self.is_live() {
             return Ok(());
         }
@@ -210,7 +217,7 @@ impl AppWindow {
     }
 
     pub fn render(&mut self) {
-        let _ = self.redraw();
+        self.request_redraw();
     }
 }
 
@@ -337,8 +344,8 @@ mod tests {
         let surface = Box::new(FakeSurface(counts.clone()));
         let mut window = AppWindow::new(Some(surface.window_id()), Some(surface), 1);
         window.mount(Box::new(FakeRoot(counts.clone())));
-        window.redraw().unwrap();
-        window.redraw().unwrap();
+        window.draw_frame().unwrap();
+        window.draw_frame().unwrap();
 
         assert_eq!(counts.redraw_requests.get(), 1);
         assert_eq!(counts.arrange.get(), 1);
@@ -374,7 +381,7 @@ mod tests {
         let mut window = AppWindow::new(Some(surface.window_id()), Some(surface), 1);
         window.mount(Box::new(FakeRoot(counts.clone())));
         window.resize(320, 480).unwrap();
-        window.redraw().unwrap();
+        window.draw_frame().unwrap();
 
         assert_eq!(counts.resize.get(), 1);
         assert_eq!(counts.resized_width.get(), 320);
@@ -395,7 +402,7 @@ mod tests {
         let mut window = AppWindow::new(Some(surface.window_id()), Some(surface), 1);
         window.mount(Box::new(FakeRoot(counts.clone())));
 
-        let error = window.redraw().unwrap_err();
+        let error = window.draw_frame().unwrap_err();
         assert_eq!(error.operation(), SurfaceOperation::PresentFrame);
         assert_eq!(
             std::error::Error::source(&error).unwrap().to_string(),
@@ -408,7 +415,7 @@ mod tests {
         assert_eq!(counts.drops.get(), 0);
 
         counts.fail_present.set(false);
-        window.redraw().unwrap();
+        window.draw_frame().unwrap();
         assert_eq!(counts.present.get(), 1);
     }
 
@@ -419,14 +426,14 @@ mod tests {
         let surface = Box::new(FakeSurface(counts.clone()));
         let mut window = AppWindow::new(Some(surface.window_id()), Some(surface), 1);
         window.mount(Box::new(FakeRoot(counts.clone())));
-        window.redraw().unwrap();
+        window.draw_frame().unwrap();
         assert_eq!(window.state, WindowState::Suspended);
         assert_eq!(counts.arrange.get(), 0);
         assert_eq!(counts.redraw_requests.get(), 0);
         assert_eq!(counts.present.get(), 0);
 
         window.resize(320, 480).unwrap();
-        window.redraw().unwrap();
+        window.draw_frame().unwrap();
         assert_eq!(counts.arrange.get(), 1);
         assert_eq!(counts.redraw_requests.get(), 1);
         assert_eq!(counts.present.get(), 1);
@@ -441,7 +448,7 @@ mod tests {
         window.mount(Box::new(FakeRoot(counts.clone())));
 
         window.resize(0, 320).unwrap();
-        window.redraw().unwrap();
+        window.draw_frame().unwrap();
         assert_eq!(window.state, WindowState::Suspended);
         assert_eq!(counts.resize.get(), 0);
         assert_eq!(counts.arrange.get(), 1);
@@ -451,7 +458,7 @@ mod tests {
 
         window.resize(320, 480).unwrap();
         assert_eq!(window.state, WindowState::Live);
-        window.redraw().unwrap();
+        window.draw_frame().unwrap();
         assert_eq!(counts.resize.get(), 1);
         assert_eq!(counts.resized_width.get(), 320);
         assert_eq!(counts.resized_height.get(), 480);

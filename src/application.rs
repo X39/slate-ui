@@ -178,6 +178,7 @@ impl App {
         Ok(())
     }
 
+    /// Ask the event loop to redraw this window. Presentation occurs on RedrawRequested.
     pub fn redraw(&mut self, handle: WindowHandle) -> Result<(), Box<dyn Error>> {
         self.resolve_mut(handle, AppWindow::is_operable)
             .map_err(|error| Box::new(error) as Box<dyn Error>)?
@@ -250,7 +251,7 @@ impl App {
                 self.windows[index].scale_factor_changed(scale_factor as f32)?;
             }
             WindowEvent::RedrawRequested => {
-                self.windows[index].redraw()?;
+                self.windows[index].draw_frame()?;
             }
             WindowEvent::CloseRequested => {
                 self.windows[index].begin_close();
@@ -301,6 +302,7 @@ mod tests {
     #[derive(Default)]
     struct Counts {
         draws: Cell<usize>,
+        redraw_requests: Cell<usize>,
         presents: Cell<usize>,
         fail_present: Cell<bool>,
         fail_resize: Cell<bool>,
@@ -341,6 +343,12 @@ mod tests {
         }
 
         fn start_rendering(&mut self) {}
+
+        fn request_redraw(&self) {
+            self.counts
+                .redraw_requests
+                .set(self.counts.redraw_requests.get() + 1);
+        }
 
         fn resize(&mut self, _width: u32, _height: u32) -> Result<(), Box<dyn Error>> {
             if self.counts.fail_resize.get() {
@@ -429,6 +437,28 @@ mod tests {
         assert!(app.redraw(original).is_err());
         assert_eq!(replacement_counts.draws.get(), 0);
         assert_eq!(replacement_counts.presents.get(), 0);
+    }
+
+    #[test]
+    fn public_redraw_schedules_without_producing_a_frame() {
+        let id = WindowId::dummy();
+        let counts = Rc::new(Counts::default());
+        let mut app = test_app();
+        let handle = app
+            .insert_surface(Box::new(FakeSurface {
+                id,
+                counts: counts.clone(),
+            }))
+            .unwrap();
+        app.mount(handle, Box::new(FakeRoot)).unwrap();
+        app.redraw(handle).unwrap();
+        assert_eq!(counts.redraw_requests.get(), 2);
+        assert_eq!(counts.draws.get(), 0);
+        assert_eq!(counts.presents.get(), 0);
+        app.handle_window_event(id, WindowEvent::RedrawRequested)
+            .unwrap();
+        assert_eq!(counts.draws.get(), 1);
+        assert_eq!(counts.presents.get(), 1);
     }
 
     #[test]
