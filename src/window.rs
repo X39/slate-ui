@@ -72,7 +72,10 @@ impl AppWindow {
     }
 
     pub fn mount(&mut self, root: Box<dyn Component>) {
-        self.mounted = Some(Mount { root, observers: None });
+        self.mounted = Some(Mount {
+            root,
+            observers: None,
+        });
         self.layout_root();
         self.request_redraw();
     }
@@ -104,13 +107,19 @@ impl AppWindow {
             dirty,
             _subscriptions: subscriptions,
         });
-        self.mounted = Some(Mount {root: view.root, observers});
+        self.mounted = Some(Mount {
+            root: view.root,
+            observers,
+        });
         self.layout_root();
         self.request_redraw();
     }
 
     pub(crate) fn binding_wake(&self, identity: &Arc<()>) {
-        if self.mounted.as_ref().and_then(|m| m.observers.as_ref())
+        if self
+            .mounted
+            .as_ref()
+            .and_then(|m| m.observers.as_ref())
             .is_some_and(|o| Arc::ptr_eq(identity, &o.identity) && o.dirty.get())
         {
             self.request_redraw();
@@ -148,8 +157,15 @@ impl AppWindow {
         self.is_operable() || self.state == WindowState::Failed
     }
 
+    fn detach_observers(&mut self) {
+        if let Some(mount) = self.mounted.as_mut() {
+            mount.observers = None;
+        }
+    }
+
     pub(crate) fn begin_close(&mut self) -> Result<(), SurfaceError> {
         if self.can_close() {
+            self.detach_observers();
             self.state = WindowState::Closing;
             return self.release_surface();
         }
@@ -204,6 +220,7 @@ impl AppWindow {
         }
         if let Some(surface) = self.render_surface.as_mut() {
             if let Err(error) = surface.resize(width, height) {
+                self.detach_observers();
                 self.state = WindowState::Failed;
                 return Err(SurfaceError::new(SurfaceOperation::ResizeSurface, error));
             }
@@ -246,7 +263,7 @@ impl AppWindow {
         }
         let size = self.window_size_in_units();
         let scale = self.scale_scope();
-        if let Some(Mount {root, ..}) = self.mounted.as_mut() {
+        if let Some(Mount { root, .. }) = self.mounted.as_mut() {
             root.measure(size, scale);
             root.arrange(size, scale);
         }
@@ -265,18 +282,27 @@ impl AppWindow {
             return Ok(());
         }
         let scale = self.scale_scope();
-        if self.mounted.as_ref().and_then(|m| m.observers.as_ref()).is_some_and(|o| o.dirty.get()) {
+        if self
+            .mounted
+            .as_ref()
+            .and_then(|m| m.observers.as_ref())
+            .is_some_and(|o| o.dirty.get())
+        {
             self.layout_root();
         }
-        let (Some(Mount {root, ..}), Some(surface)) = (self.mounted.as_ref(), self.render_surface.as_mut()) else {
+        let (Some(Mount { root, .. }), Some(surface)) =
+            (self.mounted.as_ref(), self.render_surface.as_mut())
+        else {
             return Ok(());
         };
         if let Err(error) = surface.start_rendering() {
+            self.detach_observers();
             self.state = WindowState::Failed;
             return Err(SurfaceError::new(SurfaceOperation::PresentFrame, error));
         }
         root.render(surface.renderer(), scale);
         if let Err(error) = surface.finish_rendering() {
+            self.detach_observers();
             self.state = WindowState::Failed;
             return Err(SurfaceError::new(SurfaceOperation::PresentFrame, error));
         }

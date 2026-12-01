@@ -151,4 +151,6 @@ fn replacement_is_atomic_across_error_redraw_resize_and_retry() {
     assert!(matches!(error, AppError::StaleWindowHandle));
 }
 
-pub(super) fn registry_for_bindings() -> SlateContext { registry(&Rc::default()) }
+pub(super) fn registry_for_bindings() -> SlateContext {
+    registry(&Rc::default())
+}
