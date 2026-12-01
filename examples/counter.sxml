@@ -2,6 +2,7 @@
 <app:CounterView xmlns="http://slate-ui.dev/schema" xmlns:app="urn:slate-ui:counter">
     <app:Caption>
         <TextBlock Text="Counter"/>
+        <TextBlock Text="value"></TextBlock>
     </app:Caption>
     <app:Zero/>
 </app:CounterView>

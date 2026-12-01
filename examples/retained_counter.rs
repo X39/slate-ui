@@ -464,6 +464,55 @@ mod tests {
     }
 
     #[test]
+    fn caption_order_positions_and_truncation_follow_source() {
+        let swapped = COUNTER_DOCUMENT
+            .replace("Text=\"Counter\"", "Text=\"temp\"")
+            .replace("Text=\"value\"", "Text=\"Counter\"")
+            .replace("Text=\"temp\"", "Text=\"value\"");
+        for (xml, expected, first_width) in [
+            (COUNTER_DOCUMENT, ["Counter", "value"], 49.),
+            (&swapped, ["value", "Counter"], 35.),
+        ] {
+            for (width, height, density) in [(480., 320., 1.), (320., 480., 1.), (480., 320., 1.75)]
+            {
+                let frame = record_document(xml, width, height, density);
+                assert_eq!(
+                    frame
+                        .words
+                        .iter()
+                        .map(|w| w.text.as_str())
+                        .collect::<Vec<_>>(),
+                    expected
+                );
+                let x = width / 2. - 44.;
+                assert_eq!(
+                    (frame.words[0].x, frame.words[1].x),
+                    ((x * density).round(), ((x + first_width + 4.) * density).round())
+                );
+                for word in &frame.words {
+                    assert_eq!(word.baseline, (height / 2. - 80. + 16. + 12.) * density);
+                    assert_eq!(word.after_rectangles, 2);
+                }
+            }
+        }
+        let long = COUNTER_DOCUMENT
+            .replace("Text=\"Counter\"", "Text=\"é日ablong\"")
+            .replace("Text=\"value\"", "Text=\"x\"");
+        let frame = record_document(&long, 88., 320., 1.);
+        assert_eq!(frame.words.len(), 1);
+        assert_eq!(
+            (frame.words[0].text.as_str(), frame.words[0].x),
+            ("é日a", 34.0)
+        );
+        assert!(record_document(COUNTER_DOCUMENT, 480., 150., 1.)
+            .words
+            .is_empty());
+        assert!(record_document(COUNTER_DOCUMENT, 63., 320., 1.)
+            .words
+            .is_empty());
+    }
+
+    #[test]
     fn embedded_text_literal_controls_caption_ink() {
         for word in ["Counter", "Changed"] {
             let frame = record_document(
