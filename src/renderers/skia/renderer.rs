@@ -2,11 +2,11 @@ use crate::abstraction::{RenderSurface, Renderer};
 use crate::color::Color;
 use crate::data::Orientation::{Horizontal, Vertical};
 use crate::data::{Length, ScaleScope};
-use glutin::config::{ConfigTemplateBuilder, GlConfig};
+use glutin::config::{Config, ConfigTemplateBuilder, GlConfig};
 use glutin::context::{
     ContextApi, ContextAttributesBuilder, NotCurrentGlContext, PossiblyCurrentContext,
 };
-use glutin::display::{GetGlDisplay, GlDisplay};
+use glutin::display::{Display, DisplayApiPreference, GetGlDisplay, GlDisplay};
 use glutin::surface::{GlSurface, SurfaceAttributesBuilder, WindowSurface};
 use skia_safe as sb;
 use skia_safe::colors::WHITE;
@@ -21,12 +21,12 @@ use std::fmt::Formatter;
 use std::num::NonZeroU32;
 use winit::dpi::{LogicalSize, Size};
 use winit::event_loop::ActiveEventLoop;
-use winit::raw_window_handle::HasWindowHandle;
+use winit::raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use winit::window::{Window, WindowAttributes, WindowId};
 
 #[derive(Debug)]
 pub enum Errors {
-    FailedToCreateWindow,
+    NoMatchingConfig,
     FailedToCreateContextUsingGlutinAndGles(Box<dyn Error>, Box<dyn Error>),
     FailedToCreateGlSurface(Box<dyn Error>),
     FailedToCreateGlContextForSurface(Box<dyn Error>),
@@ -39,7 +39,7 @@ pub enum Errors {
 impl std::fmt::Display for Errors {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
-            Errors::FailedToCreateWindow => write!(f, "Failed to create window"),
+            Errors::NoMatchingConfig => write!(f, "No matching OpenGL window configuration"),
             Errors::FailedToCreateContextUsingGlutinAndGles(glutin_err, gles_err) => write!(
                 f,
                 "Failed to create context with both glutin ({}) and gles ({})",
@@ -59,7 +59,65 @@ impl std::fmt::Display for Errors {
         }
     }
 }
-impl Error for Errors {}
+impl Error for Errors {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::FailedToCreateContextUsingGlutinAndGles(_, last_error)
+            | Self::FailedToCreateGlSurface(last_error)
+            | Self::FailedToCreateGlContextForSurface(last_error) => Some(last_error.as_ref()),
+            _ => None,
+        }
+    }
+}
+
+fn select_config(configs: impl Iterator<Item = Config>) -> Result<Config, Errors> {
+    // Prefer a transparent config, then the least multisampling for Skia.
+    configs
+        .min_by_key(|config| {
+            (
+                !config.supports_transparency().unwrap_or(false),
+                config.num_samples(),
+            )
+        })
+        .ok_or(Errors::NoMatchingConfig)
+}
+
+fn create_window_config(
+    event_loop: &ActiveEventLoop,
+    attributes: WindowAttributes,
+) -> Result<(Window, Config), Box<dyn Error>> {
+    let template = ConfigTemplateBuilder::new()
+        .with_alpha_size(8)
+        .with_transparency(true);
+
+    // WGL needs a native window when it loads extensions and selects a pixel format.
+    #[cfg(windows)]
+    let window = event_loop.create_window(attributes)?;
+    #[cfg(windows)]
+    let handle = window.window_handle()?.as_raw();
+    #[cfg(windows)]
+    let template = template.compatible_with_native_window(handle);
+    #[cfg(windows)]
+    let preference = DisplayApiPreference::WglThenEgl(Some(handle));
+    #[cfg(target_os = "macos")]
+    let preference = DisplayApiPreference::Cgl;
+    #[cfg(target_os = "android")]
+    let preference = DisplayApiPreference::Egl;
+    #[cfg(all(
+        unix,
+        not(any(target_os = "macos", target_os = "android", target_os = "ios"))
+    ))]
+    let preference =
+        DisplayApiPreference::GlxThenEgl(Box::new(winit::platform::x11::register_xlib_error_hook));
+
+    // The event loop owns the display handle, and on Windows the window stays
+    // alive throughout config selection and all subsequent use of the surface.
+    let display = unsafe { Display::new(event_loop.display_handle()?.as_raw(), preference)? };
+    let config = select_config(unsafe { display.find_configs(template.build())? })?;
+    #[cfg(not(windows))]
+    let window = glutin_winit::finalize_window(event_loop, attributes, &config)?;
+    Ok((window, config))
+}
 #[cfg(feature = "skia-gl")]
 pub struct SkiaRenderer {
     surface: Surface,
@@ -109,37 +167,7 @@ impl RenderSurface for SkiaRenderer {
         let attributes = WindowAttributes::default()
             .with_title("Slate UI counter")
             .with_inner_size(Size::Logical(LogicalSize::<f64>::new(480f64, 320f64)));
-        let template = ConfigTemplateBuilder::new()
-            .with_alpha_size(8)
-            .with_transparency(true);
-        let (window, gl_config) = match glutin_winit::DisplayBuilder::new()
-            .with_window_attributes(Some(attributes))
-            .build(event_loop, template, |configs| {
-                // Find the config with the minimum number of samples. Usually Skia takes care of
-                // anti-aliasing and may not be able to create appropriate Surfaces for samples > 0.
-                // See https://github.com/rust-skia/rust-skia/issues/782
-                // And https://github.com/rust-skia/rust-skia/issues/764
-                configs
-                    .reduce(|accum, config| {
-                        let transparency_check = config.supports_transparency().unwrap_or(false)
-                            & !accum.supports_transparency().unwrap_or(false);
-
-                        if transparency_check || config.num_samples() < accum.num_samples() {
-                            config
-                        } else {
-                            accum
-                        }
-                    })
-                    .unwrap()
-            }) {
-            Ok(d) => d,
-            Err(e) => return Err(e),
-        };
-
-        let window = match window {
-            None => return Err(Box::new(Errors::FailedToCreateWindow)),
-            Some(d) => d,
-        };
+        let (window, gl_config) = create_window_config(event_loop, attributes)?;
         let raw_window_handle = window
             .window_handle()
             .map_err(|error| Box::new(error) as Box<dyn Error>)?
@@ -305,6 +333,30 @@ impl RenderSurface for SkiaRenderer {
             .swap_buffers(&self.gl_context)
             .map_err(|error| Box::new(error) as Box<dyn Error>)?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn empty_config_selection_returns_creation_diagnostic() {
+        let error = select_config(std::iter::empty()).unwrap_err();
+        assert!(matches!(error, Errors::NoMatchingConfig));
+        assert!(error.to_string().contains("No matching OpenGL"));
+    }
+
+    #[test]
+    fn native_errors_expose_the_wrapped_backend_cause() {
+        let cause = || Box::new(std::io::Error::other("driver failure")) as Box<dyn Error>;
+        for error in [
+            Errors::FailedToCreateGlSurface(cause()),
+            Errors::FailedToCreateGlContextForSurface(cause()),
+            Errors::FailedToCreateContextUsingGlutinAndGles(cause(), cause()),
+        ] {
+            assert!(error.source().unwrap().is::<std::io::Error>());
+        }
     }
 }
 
