@@ -307,9 +307,7 @@ impl App {
     }
 
     // Updates wake the loop through its proxy. A settled application waits for OS events.
-    fn prepare_to_wait(&mut self) -> winit::event_loop::ControlFlow {
-        winit::event_loop::ControlFlow::Wait
-    }
+    fn prepare_to_wait(&mut self) {}
 
     fn active_window_count(&self) -> usize {
         self.windows
@@ -398,8 +396,8 @@ impl ApplicationHandler<EventLoopAttributes> for App {
         }
     }
 
-    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        event_loop.set_control_flow(self.prepare_to_wait());
+    fn about_to_wait(&mut self, _: &ActiveEventLoop) {
+        self.prepare_to_wait();
     }
 }
 

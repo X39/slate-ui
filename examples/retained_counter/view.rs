@@ -275,7 +275,7 @@ thread_local! { pub(super) static ROOT_WORK: std::cell::Cell<RootWork> = std::ce
 
 #[cfg(test)]
 fn count_work(update: impl FnOnce(&mut RootWork)) {
-    let mut work=ROOT_WORK.get();
+    let mut work = ROOT_WORK.get();
     update(&mut work);
     ROOT_WORK.set(work);
 }

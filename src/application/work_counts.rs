@@ -41,7 +41,7 @@ fn work_counts() {
     let mut delivered = 0;
     let mut settle = |app: &mut App| {
         for _ in 0..16 {
-            assert_eq!(app.prepare_to_wait(), winit::event_loop::ControlFlow::Wait);
+            app.prepare_to_wait();
             for event in wakes.take() {
                 app.binding_wake(event);
             }

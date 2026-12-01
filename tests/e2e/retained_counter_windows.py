@@ -229,7 +229,7 @@ class RetainedCounterTest(unittest.TestCase):
         self.scale = checked(dpi(self.hwnd))/96
         # Keep the test window visible without activating an unrelated application.
         checked(position(self.hwnd, -1, 0, 0, 0, 0, 0x13))
-    
+
     def lifecycle(self, args=(), portrait_words=("Counter","value"), rejection=None):
         self.launch(("--initial", self.static_path, *args))
         self.eventually(lambda: self.frame(480, 320, 80, 80, 320))
@@ -302,7 +302,7 @@ class RetainedCounterTest(unittest.TestCase):
                 if abs(other.width-ink.width)<=max(3,ink.width*.15):
                     self.assertGreater(score,glyph_score(ink,other)+.035,(expected,rival,score))
 
-    def mouse(self, message, x, y, held=False):
+    def mouse(self, message, x, y):
         point = W.POINT(round(x*self.scale), round(y*self.scale))
         checked(origin(self.hwnd, C.byref(point)))
         self.assertEqual(api("WindowFromPoint", W.HWND, W.POINT)(point), self.hwnd)
@@ -316,7 +316,7 @@ class RetainedCounterTest(unittest.TestCase):
         self.launch()
         self.eventually(lambda: self.bound_frame("0"))
         self.mouse(0x200,240,200)
-        self.mouse(0x201,240,200,True)
+        self.mouse(0x201,240,200)
         self.eventually(lambda: self.bound_frame("0",pressed=True))
         self.mouse(0x202,240,200)
         self.eventually(lambda: self.bound_frame("1"))
@@ -335,7 +335,7 @@ class RetainedCounterTest(unittest.TestCase):
 
     def click_at(self, x, y):
         self.mouse(0x200, x, y)
-        self.mouse(0x201, x, y, True)
+        self.mouse(0x201, x, y)
         self.mouse(0x202, x, y)
 
     def finish_bound(self):
@@ -345,7 +345,7 @@ class RetainedCounterTest(unittest.TestCase):
         return errors.strip()
 
     def test_native_model_write(self):
-        self.launch()
+        self.launch(('--set-on-portrait','42'))
         self.eventually(lambda: self.bound_frame("0"))
         self.click_at(240,200)
         self.eventually(lambda: self.bound_frame("1"))
@@ -355,18 +355,20 @@ class RetainedCounterTest(unittest.TestCase):
         self.click_at(160,280)
         portrait = lambda: self.bound_frame("43",320,480)
         self.eventually(portrait)
-        self.mouse(0x201,160,280,True)
+        self.mouse(0x201,160,280)
         self.eventually(lambda: self.bound_frame("43",320,480,pressed=True))
-        self.mouse(0x200,35,170,True)
+        self.mouse(0x200,35,170)
         self.mouse(0x202,35,170)
         self.eventually(portrait)
         x,y,w,h=self.geometry()
         cover=checked(create(0x08000008,"STATIC","",0x90000004,x,y,w,h,None,None,None,None))
         try:
             USER.UpdateWindow(W.HWND(cover))
-            self.eventually(lambda: self.assertEqual(
-                ImageGrab.grab((x+w//2,y+h//2,x+w//2+1,y+h//2+1),all_screens=True).convert("RGB").getpixel((0,0)),
-                (0,0,0)))
+            def check_cover():
+                region=ImageGrab.grab((x+w//4,y+h//3,x+3*w//4,y+2*h//3),all_screens=True).convert("RGB")
+                self.assertEqual(len(region.getcolors(region.width*region.height)),1,
+                                 "cover must obscure the previously populated caption, value and button")
+            self.eventually(check_cover)
         finally:
             checked(destroy(cover))
         self.eventually(portrait)
@@ -376,6 +378,72 @@ class RetainedCounterTest(unittest.TestCase):
         self.eventually(lambda: self.assertFalse(minimized(self.hwnd)))
         self.eventually(portrait)
         self.assertEqual(self.finish_bound(),"")
+
+    def test_bound_replacement(self):
+        source=(ROOT/"examples/counter.sxml").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/"replacement.sxml"
+            swapped=source.replace('Text="Counter"', 'Text="value"',1).replace(
+                'Text="value"></TextBlock>', 'Text="Counter"></TextBlock>',1)
+            self.assertNotEqual(source,swapped)
+            path.write_text(swapped, encoding="utf-8")
+            self.launch(("--replacement",path))
+            self.eventually(lambda: self.bound_frame("0"))
+            self.click_at(240,200)
+            self.eventually(lambda: self.bound_frame("1"))
+            self.portrait_size()
+            self.eventually(lambda: self.bound_frame("1",320,480,words=("value","Counter")))
+            self.click_at(160,280)
+            self.eventually(lambda: self.bound_frame("2",320,480,words=("value","Counter")))
+            self.assertEqual(self.finish_bound(),"")
+
+    def test_bound_replacement_diagnostic(self):
+        source=(ROOT/"examples/counter.sxml").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/"bad-command.sxml"
+            bad=source.replace("Callback increment","Callback incremnt")
+            self.assertNotEqual(bad,source)
+            path.write_text(bad,encoding="utf-8")
+            self.launch(("--replacement",path))
+            self.eventually(lambda: self.bound_frame("0"))
+            self.click_at(240,200)
+            self.eventually(lambda: self.bound_frame("1"))
+            self.portrait_size()
+            self.eventually(lambda: self.bound_frame("1",320,480))
+            self.click_at(160,280)
+            self.eventually(lambda: self.bound_frame("2",320,480))
+            error=self.finish_bound()
+            column=bad.splitlines()[7].index("onClick")+1
+            self.assertEqual(error,f"{path}:8:{column}: onClick: unknown command 'incremnt' for Button.onClick. Check the command name against the view model.")
+
+    def test_bound_initial_diagnostic(self):
+        source=(ROOT/"examples/counter.sxml").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/"bad-value.sxml"
+            bad=source.replace("Binding value","Binding increment")
+            self.assertNotEqual(bad,source)
+            path.write_text(bad,encoding="utf-8")
+            result=subprocess.run([self.executable,"--initial",path],cwd=ROOT,
+                                  capture_output=True,text=True,encoding="utf-8",timeout=10)
+            self.assertNotEqual(result.returncode,0)
+            self.assertEqual(result.stderr.strip(),f"{path}:7:16: Text: {{Binding increment}} is a command; TextBlock.Text requires a displayable property. Bind a property here.")
+        for args in [[],["oops"],["2147483648"]]:
+            invalid=subprocess.run([self.executable,"--set-on-portrait",*args],cwd=ROOT,
+                                   capture_output=True,text=True,timeout=10)
+            self.assertNotEqual(invalid.returncode,0)
+            self.assertIn("signed 32-bit integer",invalid.stderr)
+
+    def test_number_mask_negative_controls(self):
+        self.scale=1.
+        for value,rival in [("0","1"),("1","0"),("42","43"),("43","42")]:
+            band=Image.new("L",(50,24),211)
+            with self.assertRaises(AssertionError):
+                self.check_glyph(band,value,(rival,),False)
+            mask=glyph_reference(rival,self.scale)[0]
+            band.paste(40,((50-mask.width)//2,4,(50-mask.width)//2+mask.width,4+mask.height),mask)
+            self.check_glyph(band,rival,(value,),False)
+            with self.assertRaises(AssertionError):
+                self.check_glyph(band,value,(rival,),False)
 
     def test_native_lifecycle(self):
         self.lifecycle()

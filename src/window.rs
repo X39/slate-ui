@@ -91,7 +91,7 @@ impl AppWindow {
         self.cancel_pointer();
         self.mounted = None;
         let identity = Arc::new(());
-        let dirty = Rc::new(Cell::new(false));
+        let dirty = Rc::new(Cell::new(!self.is_live()));
         let invalidate: Rc<dyn Fn()> = {
             let identity = identity.clone();
             let dirty = dirty.clone();
@@ -259,6 +259,14 @@ impl AppWindow {
         self.window_height_px = height as usize;
         if width == 0 || height == 0 {
             self.state = WindowState::Suspended;
+            // Restoration already performs layout. Suppress further wakeups in the interim.
+            if let Some(observers) = self
+                .mounted
+                .as_ref()
+                .and_then(|mount| mount.observers.as_ref())
+            {
+                observers.dirty.set(true);
+            }
             return Ok(());
         }
         if let Some(surface) = self.render_surface.as_mut() {

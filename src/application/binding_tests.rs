@@ -299,6 +299,12 @@ fn binding_lifecycle_suspend_restore_and_other_window() {
     h.frame();
     assert_eq!(&*h.counts.paint.borrow(), &["3"]);
     assert_eq!(a.connected.get(), 1);
+    h.app.resize(h.handle, 0, 0).unwrap();
+    a.value.set(4);
+    assert!(h.wakes.borrow().is_empty());
+    h.app.resize(h.handle, 320, 480).unwrap();
+    h.frame();
+    assert_eq!(&*h.counts.paint.borrow(), &["4"]);
 }
 
 #[test]

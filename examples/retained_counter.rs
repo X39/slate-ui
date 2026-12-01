@@ -102,7 +102,22 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args_os().skip(1);
     let mut initial = None;
     let mut replacement = None;
+    let mut portrait_value: Option<i32> = None;
     while let Some(flag) = args.next() {
+        if flag == "--set-on-portrait" {
+            if portrait_value.is_some() {
+                return Err("duplicate --set-on-portrait".into());
+            }
+            let raw = args
+                .next()
+                .ok_or("--set-on-portrait needs a signed 32-bit integer")?;
+            portrait_value = Some(
+                raw.to_str()
+                    .and_then(|s| s.parse().ok())
+                    .ok_or("--set-on-portrait needs a signed 32-bit integer")?,
+            );
+            continue;
+        }
         let target = match flag.to_str() {
             Some("--initial") => &mut initial,
             Some("--replacement") => &mut replacement,
@@ -119,13 +134,16 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let model = Rc::new(model::CounterModel::new());
     let mounted = Rc::new(std::cell::Cell::new(None));
     let mut builder = AppBuilder::new();
-    if let Some(path) = replacement {
+    if replacement.is_some() || portrait_value.is_some() {
         let registry = registry.clone();
         let mounted = mounted.clone();
         let model = model.clone();
-        let mut pending = Some(path);
+        let mut pending = replacement;
         builder = builder.on_resized(move |app, handle, width, height| {
             if Some(handle) == mounted.get() && height > width {
+                if let Some(value) = portrait_value.take() {
+                    model.value.set(value);
+                }
                 if let Some(path) = pending.take() {
                     let label = path.to_string_lossy();
                     match std::fs::read_to_string(&path) {
