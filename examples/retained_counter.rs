@@ -26,10 +26,10 @@ impl Renderer for RecordingRenderer {
         height: Length<f32>,
         fill: Color,
     ) {
-        let x: f32 = scale.to_units_horizontal(x);
-        let y: f32 = scale.to_units_vertical(y);
-        let width: f32 = scale.to_units_horizontal(width);
-        let height: f32 = scale.to_units_vertical(height);
+        let x: f32 = scale.to_pixels_horizontal(x);
+        let y: f32 = scale.to_pixels_vertical(y);
+        let width: f32 = scale.to_pixels_horizontal(width);
+        let height: f32 = scale.to_pixels_vertical(height);
         self.operations.push(DrawOp {
             x: self.offset_x + x,
             y: self.offset_y + y,
@@ -40,8 +40,8 @@ impl Renderer for RecordingRenderer {
     }
 
     fn translate(&mut self, scale: ScaleScope, x: Length<f32>, y: Length<f32>) {
-        let x: f32 = scale.to_units_horizontal(x);
-        let y: f32 = scale.to_units_vertical(y);
+        let x: f32 = scale.to_pixels_horizontal(x);
+        let y: f32 = scale.to_pixels_vertical(y);
         self.offset_x += x;
         self.offset_y += y;
     }
@@ -77,6 +77,8 @@ fn draw_rect(
 
 #[derive(Default)]
 struct Zero {
+    #[cfg(test)]
+    measured: std::cell::Cell<Option<Size<f32>>>,
     width: f32,
     height: f32,
     stroke: f32,
@@ -84,6 +86,8 @@ struct Zero {
 
 impl Component for Zero {
     fn measure(&self, available: Size<f32>, scale: ScaleScope) -> Size<f32> {
+        #[cfg(test)]
+        self.measured.set(Some(available));
         let (width, height) = logical_size(available, scale);
         let factor = f32::min(1.0, f32::min(width / 48.0, height / 64.0)).max(0.0);
         Size::new_units(48.0 * factor, 64.0 * factor)
@@ -320,6 +324,38 @@ mod tests {
         let mut renderer = RecordingRenderer::default();
         root.render(&mut renderer, scale);
         renderer.operations
+    }
+
+    #[test]
+    fn measurement_reaches_the_leaf_before_arrange_at_double_density() {
+        let scale = ScaleScope::new(640, 960, 2.0, 2.0);
+        let viewport = Size::new_pixels(640.0, 960.0);
+        let mut root = CounterRoot::default();
+        assert_eq!(root.measure(viewport, scale), viewport);
+        assert_eq!(
+            root.panel.zero.measured.get(),
+            Some(Size::new_units(264.0, 152.0))
+        );
+        assert_eq!(root.arrange(viewport, scale), viewport);
+        assert_eq!(
+            (root.panel.zero.width, root.panel.zero.height),
+            (48.0, 64.0)
+        );
+
+        let mut renderer = RecordingRenderer::default();
+        root.render(&mut renderer, scale);
+        assert_eq!(
+            renderer.operations[0],
+            op(0.0, 0.0, 640.0, 960.0, Color::WHITE)
+        );
+        assert_eq!(
+            renderer.operations[1],
+            op(48.0, 320.0, 544.0, 320.0, Color::LIGHT_GRAY)
+        );
+        assert_eq!(
+            renderer.operations[2],
+            op(272.0, 416.0, 96.0, 16.0, Color::from_rgb(0x26, 0x3b, 0x50))
+        );
     }
 
     #[test]
