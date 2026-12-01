@@ -7,6 +7,8 @@ pub const LABEL_LINE_HEIGHT: f32 = LABEL_SIZE * 1.2;
 
 /// Logical advances and baseline for the renderer's semibold label face.
 pub trait TextMetrics {
+    /// Measures the complete prefix. Its advance must be nondecreasing as scalars
+    /// are appended, including zero-advance marks.
     fn advance(&self, text: &str, scale: ScaleScope) -> f32;
     fn baseline(&self, scale: ScaleScope) -> f32;
 }
@@ -19,6 +21,31 @@ pub struct TextBlock {
 }
 
 impl TextBlock {
+    fn fitting_prefix(&self, width: f32, scale: ScaleScope) -> (usize, f32) {
+        let full = self.metrics.advance(&self.text, scale);
+        if full <= width || self.text.is_empty() {
+            return (self.text.len(), full);
+        }
+
+        // Search byte positions but measure complete scalars. Equal advances can
+        // span several scalar boundaries, so retain the rightmost fitting prefix.
+        let mut low = 0;
+        let mut high = self.text.len() - 1;
+        let mut fit = (0, 0.0);
+        while low < high {
+            let middle = low + (high - low).div_ceil(2);
+            let end = self.text.floor_char_boundary(middle);
+            let advance = self.metrics.advance(&self.text[..end], scale);
+            if advance <= width {
+                low = middle;
+                fit = (end, advance);
+            } else {
+                high = middle - 1;
+            }
+        }
+        fit
+    }
+
     pub fn register(context: &mut SlateContext, metrics: Rc<dyn TextMetrics>) {
         context.register_factory(SLATE_NAMESPACE, "TextBlock", move |element| {
             let text = element
@@ -46,15 +73,9 @@ impl Component for TextBlock {
         self.visible_end = 0;
         self.baseline = self.metrics.baseline(scale);
         if height >= LABEL_LINE_HEIGHT && width > 0.0 {
-            for end in std::iter::once(self.text.len())
-                .chain(self.text.char_indices().rev().map(|(i, _)| i))
-            {
-                let advance = self.metrics.advance(&self.text[..end], scale);
-                if advance <= width {
-                    self.visible_end = end;
-                    return Size::new_units(advance, LABEL_LINE_HEIGHT);
-                }
-            }
+            let (end, advance) = self.fitting_prefix(width, scale);
+            self.visible_end = end;
+            return Size::new_units(advance, LABEL_LINE_HEIGHT);
         }
         Size::new_units(0.0, 0.0)
     }
@@ -68,6 +89,56 @@ impl Component for TextBlock {
                 self.baseline,
                 Color::from_rgb(0x26, 0x3b, 0x50),
             );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    struct CountedMetrics(Cell<usize>);
+    impl TextMetrics for CountedMetrics {
+        fn advance(&self, text: &str, _: ScaleScope) -> f32 {
+            self.0.set(self.0.get() + 1);
+            // The acute mark has no advance and "fi" has a combined advance.
+            let glyphs: f32 = text
+                .chars()
+                .map(|c| match c {
+                    '\u{301}' => 0.,
+                    '日' => 12.,
+                    _ => 5.,
+                })
+                .sum();
+            glyphs - text.matches("fi").count() as f32 * 2.
+        }
+        fn baseline(&self, _: ScaleScope) -> f32 {
+            12.
+        }
+    }
+
+    #[test]
+    fn long_label_finds_the_longest_fitting_scalar_prefix_with_bounded_measurements() {
+        let metrics = Rc::new(CountedMetrics(Cell::new(0)));
+        let mut label = TextBlock {
+            text: format!("fi日e\u{301}{}", "z".repeat(4096)),
+            metrics: metrics.clone(),
+            visible_end: 0,
+            baseline: 0.,
+        };
+        let scale = ScaleScope::new(480, 320, 1., 1.);
+        for (width, expected) in [
+            (7., "f"),
+            (8., "fi"),
+            (19., "fi"),
+            (20., "fi日"),
+            (25., "fi日e\u{301}"),
+        ] {
+            metrics.0.set(0);
+            label.arrange(Size::new_units(width, LABEL_LINE_HEIGHT), scale);
+            assert_eq!(&label.text[..label.visible_end], expected);
+            assert!(metrics.0.get() <= 16, "{} measurements", metrics.0.get());
         }
     }
 }
