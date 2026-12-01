@@ -12,6 +12,8 @@ struct DrawOp {
 #[derive(Default)]
 struct RecordingRenderer {
     operations: Vec<DrawOp>,
+    offset_x: f32,
+    offset_y: f32,
 }
 
 impl Renderer for RecordingRenderer {
@@ -24,30 +26,251 @@ impl Renderer for RecordingRenderer {
         height: Length<f32>,
         fill: Color,
     ) {
+        let x: f32 = scale.to_units_horizontal(x);
+        let y: f32 = scale.to_units_vertical(y);
+        let width: f32 = scale.to_units_horizontal(width);
+        let height: f32 = scale.to_units_vertical(height);
         self.operations.push(DrawOp {
-            x: scale.to_units_horizontal(x),
-            y: scale.to_units_vertical(y),
-            width: scale.to_units_horizontal(width),
-            height: scale.to_units_vertical(height),
+            x: self.offset_x + x,
+            y: self.offset_y + y,
+            width,
+            height,
             color: fill,
         });
     }
 
-    fn translate(&mut self, _scale: ScaleScope, _x: Length<f32>, _y: Length<f32>) {}
+    fn translate(&mut self, scale: ScaleScope, x: Length<f32>, y: Length<f32>) {
+        let x: f32 = scale.to_units_horizontal(x);
+        let y: f32 = scale.to_units_vertical(y);
+        self.offset_x += x;
+        self.offset_y += y;
+    }
 }
 
-struct CounterRoot;
+fn logical_size(size: Size<f32>, scale: ScaleScope) -> (f32, f32) {
+    (
+        scale.to_units_horizontal(size.width),
+        scale.to_units_vertical(size.height),
+    )
+}
 
-impl Component for CounterRoot {
-    fn measure(&self, available: Size<f32>, _scale: ScaleScope) -> Size<f32> {
+fn draw_rect(
+    renderer: &mut dyn Renderer,
+    scale: ScaleScope,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    color: Color,
+) {
+    if width > 0.0 && height > 0.0 {
+        renderer.draw_rectangle(
+            scale,
+            Length::Units(x),
+            Length::Units(y),
+            Length::Units(width),
+            Length::Units(height),
+            color,
+        );
+    }
+}
+
+#[derive(Default)]
+struct Zero {
+    width: f32,
+    height: f32,
+    stroke: f32,
+}
+
+impl Component for Zero {
+    fn measure(&self, available: Size<f32>, scale: ScaleScope) -> Size<f32> {
+        let (width, height) = logical_size(available, scale);
+        let factor = f32::min(1.0, f32::min(width / 48.0, height / 64.0)).max(0.0);
+        Size::new_units(48.0 * factor, 64.0 * factor)
+    }
+
+    fn arrange(&mut self, given: Size<f32>, scale: ScaleScope) -> Size<f32> {
+        let measured = self.measure(given, scale);
+        (self.width, self.height) = logical_size(measured, scale);
+        self.stroke = 8.0 * (self.width / 48.0);
+        measured
+    }
+
+    fn render(&self, renderer: &mut dyn Renderer, scale: ScaleScope) {
+        let accent = Color::from_rgb(0x26, 0x3b, 0x50);
+        draw_rect(renderer, scale, 0.0, 0.0, self.width, self.stroke, accent);
+        draw_rect(
+            renderer,
+            scale,
+            0.0,
+            self.stroke,
+            self.stroke,
+            self.height - self.stroke * 2.0,
+            accent,
+        );
+        draw_rect(
+            renderer,
+            scale,
+            self.width - self.stroke,
+            self.stroke,
+            self.stroke,
+            self.height - self.stroke * 2.0,
+            accent,
+        );
+        draw_rect(
+            renderer,
+            scale,
+            0.0,
+            self.height - self.stroke,
+            self.width,
+            self.stroke,
+            accent,
+        );
+    }
+}
+
+#[derive(Default)]
+struct Panel {
+    width: f32,
+    height: f32,
+    zero_x: f32,
+    zero_y: f32,
+    zero: Zero,
+}
+
+impl Component for Panel {
+    fn measure(&self, available: Size<f32>, scale: ScaleScope) -> Size<f32> {
+        let (width, height) = logical_size(available, scale);
+        self.zero.measure(
+            Size::new_units((width - 8.0).max(0.0), (height - 8.0).max(0.0)),
+            scale,
+        );
         available
     }
 
-    fn arrange(&mut self, given: Size<f32>, _scale: ScaleScope) -> Size<f32> {
+    fn arrange(&mut self, given: Size<f32>, scale: ScaleScope) -> Size<f32> {
+        (self.width, self.height) = logical_size(given, scale);
+        let inner_width = (self.width - 8.0).max(0.0);
+        let inner_height = (self.height - 8.0).max(0.0);
+        let zero_size = self
+            .zero
+            .arrange(Size::new_units(inner_width, inner_height), scale);
+        let (zero_width, zero_height) = logical_size(zero_size, scale);
+        self.zero_x = 4.0 + (inner_width - zero_width) / 2.0;
+        self.zero_y = 4.0 + (inner_height - zero_height) / 2.0;
         given
     }
 
-    fn render(&self, _renderer: &mut dyn Renderer, _scale: ScaleScope) {}
+    fn render(&self, renderer: &mut dyn Renderer, scale: ScaleScope) {
+        draw_rect(
+            renderer,
+            scale,
+            0.0,
+            0.0,
+            self.width,
+            self.height,
+            Color::LIGHT_GRAY,
+        );
+        renderer.translate(
+            scale,
+            Length::Units(self.zero_x),
+            Length::Units(self.zero_y),
+        );
+        self.zero.render(renderer, scale);
+        renderer.translate(
+            scale,
+            Length::Units(-self.zero_x),
+            Length::Units(-self.zero_y),
+        );
+
+        let accent = Color::from_rgb(0x26, 0x3b, 0x50);
+        let outline = f32::min(4.0, f32::min(self.width, self.height) / 2.0).max(0.0);
+        draw_rect(renderer, scale, 0.0, 0.0, self.width, outline, accent);
+        draw_rect(
+            renderer,
+            scale,
+            0.0,
+            outline,
+            outline,
+            self.height - outline * 2.0,
+            accent,
+        );
+        draw_rect(
+            renderer,
+            scale,
+            self.width - outline,
+            outline,
+            outline,
+            self.height - outline * 2.0,
+            accent,
+        );
+        draw_rect(
+            renderer,
+            scale,
+            0.0,
+            self.height - outline,
+            self.width,
+            outline,
+            accent,
+        );
+    }
+}
+
+#[derive(Default)]
+struct CounterRoot {
+    width: f32,
+    height: f32,
+    panel_x: f32,
+    panel_y: f32,
+    panel: Panel,
+}
+
+impl Component for CounterRoot {
+    fn measure(&self, available: Size<f32>, scale: ScaleScope) -> Size<f32> {
+        let (width, height) = logical_size(available, scale);
+        self.panel.measure(
+            Size::new_units(
+                f32::min(320.0, (width - 48.0).max(0.0)),
+                f32::min(160.0, (height - 48.0).max(0.0)),
+            ),
+            scale,
+        );
+        available
+    }
+
+    fn arrange(&mut self, given: Size<f32>, scale: ScaleScope) -> Size<f32> {
+        (self.width, self.height) = logical_size(given, scale);
+        let panel_width = f32::min(320.0, (self.width - 48.0).max(0.0));
+        let panel_height = f32::min(160.0, (self.height - 48.0).max(0.0));
+        self.panel_x = (self.width - panel_width) / 2.0;
+        self.panel_y = (self.height - panel_height) / 2.0;
+        self.panel
+            .arrange(Size::new_units(panel_width, panel_height), scale);
+        given
+    }
+
+    fn render(&self, renderer: &mut dyn Renderer, scale: ScaleScope) {
+        draw_rect(
+            renderer,
+            scale,
+            0.0,
+            0.0,
+            self.width,
+            self.height,
+            Color::WHITE,
+        );
+        renderer.translate(
+            scale,
+            Length::Units(self.panel_x),
+            Length::Units(self.panel_y),
+        );
+        self.panel.render(renderer, scale);
+        renderer.translate(
+            scale,
+            Length::Units(-self.panel_x),
+            Length::Units(-self.panel_y),
+        );
+    }
 }
 
 fn main() {}
@@ -69,7 +292,7 @@ mod tests {
     #[test]
     fn recording_renderer_landscape_path() {
         let scale = ScaleScope::new(480, 320, 1.0, 1.0);
-        let mut root = CounterRoot;
+        let mut root = CounterRoot::default();
         let viewport = Size::new_units(480.0, 320.0);
         root.measure(viewport, scale);
         root.arrange(viewport, scale);
