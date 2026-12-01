@@ -208,8 +208,8 @@ class RetainedCounterTest(unittest.TestCase):
                 (panel_left+8, panel_top+14, panel_left+panel_width-8, panel_top+35)))
             check_words(self, band, words, self.scale)
 
-    def lifecycle(self, args=(), portrait_words=("Counter","value"), rejection=None):
-        self.process = subprocess.Popen([self.executable, '--initial', self.static_path, *args], cwd=ROOT, stderr=subprocess.PIPE,
+    def launch(self, args=()):
+        self.process = subprocess.Popen([self.executable, *args], cwd=ROOT, stderr=subprocess.PIPE,
                                         text=True, encoding="utf-8")
         def cleanup():
             if self.process.poll() is None:
@@ -221,6 +221,9 @@ class RetainedCounterTest(unittest.TestCase):
         self.scale = checked(dpi(self.hwnd))/96
         # Keep the test window visible without activating an unrelated application.
         checked(position(self.hwnd, -1, 0, 0, 0, 0, 0x13))
+    
+    def lifecycle(self, args=(), portrait_words=("Counter","value"), rejection=None):
+        self.launch(("--initial", self.static_path, *args))
         self.eventually(lambda: self.frame(480, 320, 80, 80, 320))
         outer = W.RECT()
         checked(rect(self.hwnd, C.byref(outer)))
@@ -257,6 +260,58 @@ class RetainedCounterTest(unittest.TestCase):
             self.assertEqual(error.strip(), rejection)
         else:
             self.assertEqual(error.strip(), "")
+
+    def bound_frame(self, number, width=480, height=320, pressed=False, words=("Counter", "value")):
+        x, y, w, h = self.geometry()
+        self.assertEqual((w, h), (round(width*self.scale), round(height*self.scale)))
+        image = ImageGrab.grab((x, y, x+w, y+h), all_screens=True).convert("RGB")
+        def region(left, top, right, bottom):
+            return image.crop(tuple(round(v*self.scale) for v in (left,top,right,bottom)))
+        cx, top = width/2, height/2-80
+        check_words(self, region(cx-96, top+14, cx+96, top+35), words, self.scale)
+        for dx, dy, expected in [(-71,101,ACCENT), (71,143,ACCENT), (-73,102,(211,211,211)),
+                                 (-68,108,(255,255,255) if pressed else ACCENT)]:
+            self.assertEqual(image.getpixel((round((cx+dx)*self.scale),round((top+dy)*self.scale))),expected,
+                             f"button probe at {dx}, {dy}")
+        self.check_glyph(region(cx-25,top+54,cx+25,top+80),number,("0","1","42","43","2"),False)
+        self.check_glyph(region(cx-68,top+108,cx+68,top+136),"Increment counter",("Counter value",),True)
+        self.assertEqual(self.locate(), self.hwnd)
+
+    def check_glyph(self, band, expected, rivals, light):
+        mask = band.convert("L").point(lambda p: 255 if (p>160 if light else p<145) else 0)
+        bounds=mask.getbbox()
+        self.assertIsNotNone(bounds, f"no glyphs for {expected}")
+        ink=mask.crop(bounds)
+        self.assertLessEqual(abs((bounds[0]+bounds[2]-band.width)/2), 3*self.scale)
+        ref=glyph_reference(expected,self.scale)[0]
+        self.assertLessEqual(abs(ink.width-ref.width),max(3,ref.width*.12))
+        self.assertLessEqual(abs(ink.height-ref.height),max(2,round(self.scale)))
+        score=glyph_score(ink,ref)
+        self.assertGreater(score,.42,(expected,score))
+        for rival in rivals:
+            if rival!=expected:
+                other=glyph_reference(rival,self.scale)[0]
+                if abs(other.width-ink.width)<=max(3,ink.width*.15):
+                    self.assertGreater(score,glyph_score(ink,other)+.035,(expected,rival,score))
+
+    def mouse(self, message, x, y, held=False):
+        # Target only the PID-matched client. winit takes cursor coordinates from WM_MOUSEMOVE.
+        px, py = round(x*self.scale), round(y*self.scale)
+        checked(post(self.hwnd,message,1 if held else 0,(py<<16)|(px&0xffff)))
+
+    def test_bound_click(self):
+        self.launch()
+        self.eventually(lambda: self.bound_frame("0"))
+        self.mouse(0x200,240,200)
+        self.mouse(0x201,240,200,True)
+        self.eventually(lambda: self.bound_frame("0",pressed=True))
+        self.mouse(0x202,240,200)
+        self.eventually(lambda: self.bound_frame("1"))
+        time.sleep(.15)
+        self.bound_frame("1")
+        checked(post(self.hwnd,0x10,0,0))
+        _,err=self.process.communicate(timeout=10)
+        self.assertEqual((self.process.returncode,err),(0,""))
 
     def test_native_lifecycle(self):
         self.lifecycle()
