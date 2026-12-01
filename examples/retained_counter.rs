@@ -395,10 +395,10 @@ fn main() -> std::process::ExitCode {
 
     let result = AppBuilder::new()
         .on_resumed(|app, event_loop| {
-            let root = counter_context(Rc::new(slate_ui::renderers::SkiaTextMetrics::system()?))
-                .load("counter.sxml", COUNTER_DOCUMENT)?;
+            let registry =
+                counter_context(Rc::new(slate_ui::renderers::SkiaTextMetrics::system()?));
             let handle = app.create_window(event_loop)?;
-            app.mount(handle, root)?;
+            app.load_and_mount(handle, &registry, "counter.sxml", COUNTER_DOCUMENT)?;
             Ok(())
         })
         .run(|event_loop| {
@@ -487,7 +487,10 @@ mod tests {
                 let x = width / 2. - 44.;
                 assert_eq!(
                     (frame.words[0].x, frame.words[1].x),
-                    ((x * density).round(), ((x + first_width + 4.) * density).round())
+                    (
+                        (x * density).round(),
+                        ((x + first_width + 4.) * density).round()
+                    )
                 );
                 for word in &frame.words {
                     assert_eq!(word.baseline, (height / 2. - 80. + 16. + 12.) * density);

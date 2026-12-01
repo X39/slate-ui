@@ -1,4 +1,5 @@
 use crate::abstraction::{Component, RenderSurface, SurfaceError, SurfaceOperation};
+use crate::sxml::parser::{SlateContext, SxmlError};
 use crate::window::AppWindow;
 use std::error::Error;
 use std::fmt::{Display, Formatter};
@@ -14,6 +15,7 @@ type ResumedCallback = dyn Fn(&mut App, &ActiveEventLoop) -> Result<(), Box<dyn 
 
 #[derive(Debug)]
 pub enum AppError {
+    Sxml(SxmlError),
     EventLoop(EventLoopError),
     Surface(SurfaceError),
     StaleWindowHandle,
@@ -25,6 +27,7 @@ impl Display for AppError {
         match self {
             Self::EventLoop(error) => write!(f, "winit event loop failed: {error}"),
             Self::Surface(error) => Display::fmt(error, f),
+            Self::Sxml(error) => Display::fmt(error, f),
             Self::StaleWindowHandle => write!(f, "window handle is stale or no longer live"),
             Self::WindowLimit => write!(f, "window registry reached its capacity"),
         }
@@ -36,6 +39,7 @@ impl Error for AppError {
         match self {
             Self::EventLoop(error) => Some(error),
             Self::Surface(error) => Some(error),
+            Self::Sxml(error) => Some(error),
             _ => None,
         }
     }
@@ -205,6 +209,20 @@ impl App {
         Ok(self.active_window_count() == 0)
     }
 
+    /// Replaces the retained root only after the entire source has loaded successfully.
+    pub fn load_and_mount(
+        &mut self,
+        handle: WindowHandle,
+        registry: &SlateContext,
+        source_name: &str,
+        xml: &str,
+    ) -> Result<(), AppError> {
+        let window = self.resolve_mut(handle, AppWindow::is_operable)?;
+        let candidate = registry.load(source_name, xml).map_err(AppError::Sxml)?;
+        window.mount(candidate);
+        Ok(())
+    }
+
     pub fn mount(
         &mut self,
         handle: WindowHandle,
@@ -302,6 +320,7 @@ mod tests {
     #[derive(Default)]
     struct Counts {
         draws: Cell<usize>,
+        paint: std::cell::RefCell<Vec<String>>,
         current: Cell<Option<WindowId>>,
         closed: Cell<Option<WindowId>>,
         fail_start: Cell<bool>,
@@ -310,6 +329,10 @@ mod tests {
         presents: Cell<usize>,
         fail_present: Cell<bool>,
         fail_resize: Cell<bool>,
+    }
+
+    mod replacement_tests {
+        include!("application/replacement_tests.rs");
     }
 
     struct FakeSurface {
@@ -328,9 +351,13 @@ mod tests {
             _fill: Color,
         ) {
             assert_eq!(self.counts.current.get(), Some(self.id));
+            self.counts.paint.borrow_mut().push("rectangle".into());
             self.counts.draws.set(self.counts.draws.get() + 1);
         }
 
+        fn draw_text(&mut self, _: ScaleScope, text: &str, _: f32, _: f32, _: Color) {
+            self.counts.paint.borrow_mut().push(text.into());
+        }
         fn translate(&mut self, _scale: ScaleScope, _x: Length<f32>, _y: Length<f32>) {}
     }
 
