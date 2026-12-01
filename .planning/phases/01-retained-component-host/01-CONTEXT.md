@@ -7,7 +7,7 @@ Mount an application-owned component in a single desktop window and test its lay
 
 <decisions>
 ### Public component contract
-- D-01: The container measures, arranges and draws its own children. It can paint its background before its children and a border afterward. — **Reversibility:** costly — moving traversal into the host changes the implementation contract for external containers.
+- **D-01:** The container measures, arranges and draws its own children. It can paint its background before its children and a border afterward. — **Reversibility:** costly — moving traversal into the host changes the implementation contract for external containers.
 
 ### Decided autonomously
 - Use a recording renderer to observe nested draw order and primitive output.
