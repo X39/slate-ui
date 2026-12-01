@@ -287,7 +287,7 @@ mod tests {
         }
 
         fn window_id(&self) -> WindowId {
-            unsafe { WindowId::dummy() }
+            WindowId::dummy()
         }
 
         fn drawable_size(&self) -> (u32, u32) {

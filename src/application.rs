@@ -363,12 +363,6 @@ mod tests {
         App::new(|_| unreachable!())
     }
 
-    fn synthetic_window_id(value: u64) -> WindowId {
-        assert_eq!(std::mem::size_of::<WindowId>(), std::mem::size_of::<u64>());
-        // Test-only IDs never cross into winit; they exercise registry equality and routing.
-        unsafe { std::mem::transmute::<u64, WindowId>(value) }
-    }
-
     struct FakeRoot;
 
     impl Component for FakeRoot {
@@ -501,9 +495,9 @@ mod tests {
 
     #[test]
     fn late_window_events_are_harmless() {
-        let first_id = synthetic_window_id(101);
-        let second_id = synthetic_window_id(202);
-        let unknown_id = synthetic_window_id(303);
+        let first_id = WindowId::from(101);
+        let second_id = WindowId::from(202);
+        let unknown_id = WindowId::from(303);
         let first_counts = Rc::new(Counts::default());
         let second_counts = Rc::new(Counts::default());
         let mut app = test_app();
