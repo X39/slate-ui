@@ -1,3 +1,5 @@
+#[path = "retained_counter/model.rs"]
+mod model;
 #[path = "retained_counter/caption.rs"]
 mod caption;
 use caption::Caption;

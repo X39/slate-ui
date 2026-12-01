@@ -55,7 +55,8 @@ impl<T> Observable<T> {
         if *self.value.borrow() == value {
             return false;
         }
-        *self.value.borrow_mut() = value;
+        let previous = self.value.replace(value);
+        drop(previous);
         let snapshot = self.listeners.borrow().clone();
         for observer in snapshot {
             if let Some(callback) = observer.upgrade() {
@@ -120,8 +121,18 @@ mod tests {
     use std::cell::Cell;
 
     struct Value(i32, Option<Box<dyn FnOnce()>>);
-    impl PartialEq for Value { fn eq(&self, other: &Self) -> bool { self.0 == other.0 } }
-    impl Drop for Value { fn drop(&mut self) { if let Some(callback) = self.1.take() {callback()} } }
+    impl PartialEq for Value {
+        fn eq(&self, other: &Self) -> bool {
+            self.0 == other.0
+        }
+    }
+    impl Drop for Value {
+        fn drop(&mut self) {
+            if let Some(callback) = self.1.take() {
+                callback()
+            }
+        }
+    }
 
     #[test]
     fn observable_can_reenter_after_replacing_a_value() {
@@ -129,7 +140,10 @@ mod tests {
         let state = value.value.clone();
         let seen = Rc::new(Cell::new(0));
         let record = seen.clone();
-        value.set(Value(1, Some(Box::new(move || record.set(state.borrow().0)))));
+        value.set(Value(
+            1,
+            Some(Box::new(move || record.set(state.borrow().0))),
+        ));
         value.set(Value(2, None));
         assert_eq!(seen.get(), 2);
     }
@@ -150,6 +164,6 @@ mod tests {
         assert!(value.set(1));
         assert!(!value.set(1));
         assert!(value.set(2));
-        assert_eq!(&*seen.borrow(), &[1,2]);
+        assert_eq!(&*seen.borrow(), &[1, 2]);
     }
 }
