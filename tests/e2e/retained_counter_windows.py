@@ -56,14 +56,22 @@ def build_example():
     raise AssertionError("Cargo did not report the example executable")
 
 
-def glyph_mask(word, scale):
+ACCENT = (38, 59, 80)
+
+
+def glyph_reference(word, scale):
     font = ImageFont.truetype(str(Path(os.environ["WINDIR"]) / "Fonts" / "seguisb.ttf"),
                               round(14 * scale))
-    box = font.getbbox(word)
+    # Use the baseline as the anchor to retain independent vertical evidence.
+    box = font.getbbox(word, anchor="ls")
     mask = Image.new("L", (box[2] - box[0], box[3] - box[1]))
-    ImageDraw.Draw(mask).text((-box[0], -box[1]), word, font=font, fill=255)
+    ImageDraw.Draw(mask).text((-box[0], -box[1]), word, font=font, anchor="ls", fill=255)
     mask = mask.point(lambda p: 255 if p >= 90 else 0)
-    return mask.crop(mask.getbbox())
+    bounds = mask.getbbox()
+    ascent, descent = font.getmetrics()
+    # The band starts 2 logical pixels above the 16 px caption top inset.
+    baseline = 2 * scale + (16.8 * scale + ascent - descent) / 2
+    return mask.crop(bounds), round(baseline) + box[1] + bounds[1]
 
 
 def glyph_score(actual, expected):
@@ -94,16 +102,29 @@ def check_words(test, band, expected, scale):
             start = None
     test.assertTrue(gaps, "no gap between words")
     _, left_end, right_start = max(gaps)
-    parts = [ink.crop((0,0,left_end,ink.height)), ink.crop((right_start,0,ink.width,ink.height))]
-    for part, word, rival in zip(parts, expected, reversed(expected)):
-        actual = part.crop(part.getbbox())
-        model = glyph_mask(word, scale)
+    parts = [(0,left_end), (right_start,ink.width)]
+    offsets = []
+    for (left, right), word, rival in zip(parts, expected, reversed(expected)):
+        part = ink.crop((left,0,right,ink.height))
+        word_bounds = part.getbbox()
+        actual = part.crop(word_bounds)
+        model, expected_top = glyph_reference(word, scale)
+        top = bounds[1] + word_bounds[1]
+        offsets.append(top - expected_top)
+        test.assertLessEqual(abs(top - expected_top), max(1, round(2*scale)), f"{word} baseline")
+
+        x = bounds[0] + left + word_bounds[0]
+        pixels = band.crop((x,top,x+actual.width,top+actual.height)).convert("RGB")
+        accent_count = sum(count for count, rgb in pixels.getcolors(pixels.width*pixels.height)
+                           if max(abs(a-b) for a,b in zip(rgb,ACCENT)) <= 12)
+        test.assertGreaterEqual(accent_count, max(2, actual.histogram()[255]//30), f"{word} accent")
         test.assertLessEqual(abs(model.width-actual.width), max(4, round(model.width*.12)), word)
         test.assertLessEqual(abs(model.height-actual.height), max(2,round(scale)), word)
         own = glyph_score(actual, model)
-        other = glyph_score(actual, glyph_mask(rival, scale))
+        other = glyph_score(actual, glyph_reference(rival, scale)[0])
         test.assertGreater(own, .40, (word,own,other))
         test.assertGreater(own, other+.06, (word,own,other))
+    test.assertLessEqual(abs(offsets[0]-offsets[1]), max(1, round(scale)), "shared baseline")
 
 
 class RetainedCounterTest(unittest.TestCase):
@@ -114,17 +135,25 @@ class RetainedCounterTest(unittest.TestCase):
         cls.document = (ROOT / "examples/counter.sxml").read_text(encoding="utf-8")
 
     def test_mask_negative_controls(self):
-        for words in [(), ("value", "Counter")]:
-            band = Image.new("L",(184,24),211)
-            if words:
-                masks = [glyph_mask(w,1) for w in words]
-                x = (band.width-sum(m.width for m in masks)-4)//2
-                for m in masks:
-                    band.paste(55,(x,4,x+m.width,4+m.height),m)
-                    x += m.width+4
-                check_words(self,band,words,1)
-            with self.assertRaises(AssertionError):
-                check_words(self,band,("Counter","value"),1)
+        expected = ("Counter", "value")
+
+        def paint(words, fill=ACCENT, second_shift=0):
+            band = Image.new("RGB", (184, 28), (211, 211, 211))
+            glyphs = [glyph_reference(word, 1) for word in words]
+            x = (band.width-sum(mask.width for mask, _ in glyphs)-4)//2
+            for index, (mask, y) in enumerate(glyphs):
+                if index == 1:
+                    y += second_shift
+                band.paste(fill, (x, y, x+mask.width, y+mask.height), mask)
+                x += mask.width+4
+            return band
+
+        check_words(self, paint(expected), expected, 1)
+        for label, band in [("blank", paint(())), ("swapped", paint(expected[::-1])),
+                            ("shifted", paint(expected, second_shift=5)),
+                            ("wrong color", paint(expected, fill=(0, 0, 0)))]:
+            with self.subTest(label=label), self.assertRaises(AssertionError):
+                check_words(self, band, expected, 1)
 
     def eventually(self, operation):
         deadline = time.monotonic() + 15

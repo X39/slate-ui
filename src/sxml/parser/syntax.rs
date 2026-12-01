@@ -23,14 +23,41 @@ pub(super) fn check_name(token: &Token) -> Result<(), ConstructionError> {
 }
 
 pub(super) fn decode(raw: &str, token: &Token) -> Result<String, ConstructionError> {
-    let bytes = fast_xml::escape::unescape(raw.as_bytes())
-        .map_err(|e| token.error(format!("invalid XML entity: {e}")))?;
-    let value =
-        std::str::from_utf8(&bytes).map_err(|_| token.error("invalid XML character reference"))?;
-    if !value.chars().all(legal_char) {
-        return Err(token.error("illegal XML character"));
+    let mut decoded = String::with_capacity(raw.len());
+    let mut rest = raw;
+    while let Some((literal, reference)) = rest.split_once('&') {
+        decoded.push_str(literal);
+        let (entity, suffix) = reference
+            .split_once(';')
+            .ok_or_else(|| token.error("unterminated XML entity"))?;
+        let scalar = match entity {
+            "amp" => '&',
+            "lt" => '<',
+            "gt" => '>',
+            "quot" => '"',
+            "apos" => '\'',
+            numeric if numeric.starts_with('#') => {
+                let (digits, radix) = match numeric.strip_prefix("#x") {
+                    Some(hex) => (hex, 16),
+                    None => (&numeric[1..], 10),
+                };
+                let value = digits.chars().try_fold(0u32, |value, digit| {
+                    value
+                        .checked_mul(radix)?
+                        .checked_add(digit.to_digit(radix)?)
+                });
+                value
+                    .and_then(char::from_u32)
+                    .filter(|c| legal_char(*c))
+                    .ok_or_else(|| token.error("illegal XML character reference"))?
+            }
+            _ => return Err(token.error(format!("unknown XML entity '&{entity};'"))),
+        };
+        decoded.push(scalar);
+        rest = suffix;
     }
-    Ok(value.into())
+    decoded.push_str(rest);
+    Ok(decoded)
 }
 
 pub(super) struct Attribute<'a> {

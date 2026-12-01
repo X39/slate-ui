@@ -17,9 +17,9 @@
 
 ### Declarative views
 
-- [ ] **SXML-01**: A developer can load a document with an XML declaration, a declared namespace, a container, and nested or self-closing elements with literal attributes. The mounted text appears in document order.
-- [ ] **SXML-02**: A developer can reference a registered, application-defined Rust component by its namespace and local name from SXML.
-- [ ] **SXML-03**: Malformed XML, unknown elements or attributes, and invalid property values return errors identifying the source location and offending construct. Loading a broken replacement leaves the previously mounted view usable.
+- [x] **SXML-01**: A developer can load a document with an XML declaration, a declared namespace, a container, and nested or self-closing elements with literal attributes. The mounted text appears in document order.
+- [x] **SXML-02**: A developer can reference a registered, application-defined Rust component by its namespace and local name from SXML.
+- [x] **SXML-03**: Malformed XML, unknown elements or attributes, and invalid property values return errors identifying the source location and offending construct. Loading a broken replacement leaves the previously mounted view usable.
 
 ### Model–view–view model
 
@@ -53,9 +53,9 @@ Phase ownership is recorded here and in [the roadmap](ROADMAP.md).
 | WIN-01 | Phase 1 | Complete |
 | WIN-02 | Phase 1 | Complete |
 | WIN-03 | Phase 1 | Complete |
-| SXML-01 | Phase 2 | Pending |
-| SXML-02 | Phase 2 | Pending |
-| SXML-03 | Phase 2 | Pending |
+| SXML-01 | Phase 2 | Complete |
+| SXML-02 | Phase 2 | Complete |
+| SXML-03 | Phase 2 | Complete |
 | MVVM-01 | Phase 3 | Pending |
 | MVVM-02 | Phase 3 | Pending |
 | MVVM-03 | Phase 3 | Pending |

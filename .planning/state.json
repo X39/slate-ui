@@ -11,7 +11,7 @@
     {
       "number": "2",
       "name": "Static SXML View",
-      "status": "in_progress"
+      "status": "complete"
     },
     {
       "number": "3",
@@ -26,8 +26,8 @@
   ],
   "next": {
     "command": "$gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 2 of 4 · 25% · executing"
+    "label": "Advance to the next step (plan phase 3)",
+    "reason": "Phase 3 of 4 — needs a plan"
   },
-  "updated_at": "2026-12-01T15:14:09.856Z"
+  "updated_at": "2026-12-01T15:54:01.112Z"
 }

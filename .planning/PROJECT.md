@@ -2,7 +2,7 @@
 
 ## What This Is
 
-Slate UI is a pre-alpha desktop UI framework for Rust application and component authors. Its intended authoring model pairs an SXML view with an ordinary Rust view model. Public traits give authors the same extension points that built-in controls use. The current Cargo package builds a binary prototype.
+Slate UI is a pre-alpha desktop UI framework for Rust application and component authors. Its intended authoring model pairs an SXML view with an ordinary Rust view model. Public traits give authors the same extension points that built-in controls use. The Cargo package builds a library and a native example that consumes its public API.
 
 ## Core Value
 
@@ -21,10 +21,11 @@ The sample's `TextBlock`, `Button`, `{Binding my_property}` and `{Callback on_bu
 - [x] Cargo builds a desktop binary with a default Skia/OpenGL backend. The existing six color tests pass. See [testing](codebase/TESTING.md) for what they exercise.
 - [x] The prototype has Rust contracts for layout, drawing, surfaces and type registration. `ScrollBar` measures and arranges its state, then draws rectangle visuals through a renderer. See [architecture](codebase/ARCHITECTURE.md).
 
+- [x] An application can load, validate, lay out and display a static SXML view. The Windows desktop tests verify literal text in document order, a registered Rust numeral and same-window recovery after a rejected replacement. See [Phase 2 verification](phases/02-static-sxml-view/02-VERIFICATION.md).
+
 ### Active
 
 - [ ] An external crate can register and compose a custom component through documented public traits.
-- [ ] An application can load, validate, lay out and display an SXML view in a window.
 - [ ] A view can observe a typed property and invoke a command on a Rust view model.
 - [ ] Recoverable failures are visible to the caller. A settled view does bounded work when idle and after a property change.
 

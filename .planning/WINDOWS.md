@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 1
+open_count: 0
 waived_count: 0
-fixed_count: 2
+fixed_count: 3
 total_count: 3
-last_updated: 2026-12-01T14:39:30.462Z
+last_updated: 2026-12-01T15:51:54.823Z
 ---
 
 # Broken Windows Ledger
@@ -16,7 +16,7 @@ last_updated: 2026-12-01T14:39:30.462Z
 | id | phase | kind | file | line | description | status | reason | recorded_at | resolved_at |
 |----|-------|------|------|------|-------------|--------|--------|-------------|-------------|
 | 1 | 01 | stub | src/components/scrollbar.rs | 98 | Pre-existing declarative construction/text/child hooks remain intentionally deferred to Phase 2. | fixed |  | 2026-12-01T13:47:24.878Z | 2026-12-01T14:22:57.293Z |
-| 2 | 01 | stub | src/sxml/parser.rs | 40 | Pre-existing component lookup remains intentionally deferred to Phase 2. | open |  | 2026-12-01T13:47:26.176Z |  |
+| 2 | 01 | stub | src/sxml/parser.rs | 40 | Pre-existing component lookup remains intentionally deferred to Phase 2. | fixed |  | 2026-12-01T13:47:26.176Z | 2026-12-01T15:51:54.823Z |
 | 3 | 01 | unrun-verify | examples/retained_counter.rs |  | Portrait and post-restore client pixels were not visually recaptured after Computer Use was stopped with Escape; verify steps 2-4 from 01-04-PLAN.md | fixed |  | 2026-12-01T14:11:17.192Z | 2026-12-01T14:39:30.462Z |
 
 ````json
@@ -41,10 +41,10 @@ last_updated: 2026-12-01T14:39:30.462Z
     "file": "src/sxml/parser.rs",
     "line": 40,
     "description": "Pre-existing component lookup remains intentionally deferred to Phase 2.",
-    "status": "open",
+    "status": "fixed",
     "reason": "",
     "recorded_at": "2026-12-01T13:47:26.176Z",
-    "resolved_at": null,
+    "resolved_at": "2026-12-01T15:51:54.823Z",
     "milestone": "v0.1"
   },
   {

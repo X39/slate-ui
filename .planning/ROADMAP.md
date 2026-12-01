@@ -7,7 +7,7 @@ An application author first mounts a Rust component using the library's public t
 ## Phases
 
 - [x] **Phase 1: Retained Component Host** - Mount and retain a programmatic component tree through public layout and rendering contracts in a resilient desktop window. (completed 2026-12-01)
-- [ ] **Phase 2: Static SXML View** - Load the sample's static component tree from validated SXML with actionable, non-destructive errors.
+- [x] **Phase 2: Static SXML View** - Load the sample's static component tree from validated SXML with actionable, non-destructive errors. (completed 2026-12-01)
 - [ ] **Phase 3: Bound Counter Interaction** - Bind typed Rust state and a command to the SXML counter without reparsing or remounting the view.
 - [ ] **Phase 4: Consumer Example and Reliability** - Prove an external crate can follow the documented path and recover from supported failures without unwinding.
 
@@ -50,13 +50,13 @@ Plans:
   2. SXML can resolve a registered application-defined Rust component by namespace and local name and mount it within the visible sample.
   3. Malformed XML, unknown elements or attributes, and invalid property values return diagnostics that identify the source location and offending construct.
   4. Loading a broken replacement leaves the previously mounted view visible and usable.
-**Plans**: 4 plans
+**Plans**: 4/4 plans complete
 **UI hint**: yes
 
-- [ ] 02-01-PLAN.md — Mount the registered application numeral from a checked-in document.
-- [ ] 02-02-PLAN.md — Diagnose invalid XML, namespaces and typed properties at the source.
-- [ ] 02-03-PLAN.md — Render literal caption words with the approved geometry and overflow behavior.
-- [ ] 02-04-PLAN.md — Verify atomic replacement and the actual Windows desktop lifecycle.
+- [x] 02-01-PLAN.md — Mount the registered application numeral from a checked-in document.
+- [x] 02-02-PLAN.md — Diagnose invalid XML, namespaces and typed properties at the source.
+- [x] 02-03-PLAN.md — Render literal caption words with the approved geometry and overflow behavior.
+- [x] 02-04-PLAN.md — Verify atomic replacement and the actual Windows desktop lifecycle.
 
 ### Phase 3: Bound Counter Interaction
 **Goal**: The SXML counter observes typed Rust state and invokes its command through public MVVM contracts while retaining the mounted view.
@@ -90,6 +90,6 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Retained Component Host | 4/4 | Complete    | 2026-12-01 |
-| 2. Static SXML View | 0/4 | Planned | - |
+| 2. Static SXML View | 4/4 | Complete    | 2026-12-01 |
 | 3. Bound Counter Interaction | 0/TBD | Not started | - |
 | 4. Consumer Example and Reliability | 0/TBD | Not started | - |

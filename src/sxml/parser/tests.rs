@@ -200,3 +200,145 @@ fn preserves_and_decodes_literals_once() {
         assert!(fixture_context().load("bad", xml).is_err(), "{}", xml);
     }
 }
+
+#[test]
+fn declarations_are_rejected_at_markup_boundaries() {
+    let registry = fixture_context();
+    for prefix in ["", "<!-- prolog -->", "<A/>\n"] {
+        let xml = format!("{prefix}<!DOCTYPE A><A/>");
+        let err = registry.load("source", &xml).err().unwrap();
+        assert_eq!(err.construct, "DOCTYPE");
+        assert_eq!(err.column, prefix.rsplit('\n').next().unwrap().len() + 1);
+        assert!(err.reason.contains("unsupported"));
+    }
+    let unknown = registry.load("source", "<!UNSUPPORTED>").err().unwrap();
+    assert_eq!(unknown.construct, "declaration");
+    assert_eq!(unknown.reason, "unsupported XML construct");
+    registry
+        .load("comment", "<!-- <!DOCTYPE is literal here --> <A/>")
+        .unwrap();
+}
+
+#[test]
+fn complete_and_incomplete_end_tags_locate_the_required_repair() {
+    let registry = fixture_context();
+    for (ending, column, construct) in [
+        ("</A", 4, "EOF"),
+        ("</Other", 8, "EOF"),
+        ("</Other>", 3, "Other"),
+    ] {
+        let err = registry
+            .load("tag", &format!("<A>\r\n{ending}"))
+            .err()
+            .unwrap();
+        assert_eq!(
+            (err.line, err.column, err.construct.as_str()),
+            (2, column, construct)
+        );
+    }
+}
+
+#[test]
+fn namespace_declaration_order_and_literal_equivalence() {
+    let mut registry = SlateContext::new();
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    for uri in ["urn:a", "urn:b"] {
+        let seen = seen.clone();
+        registry.register_factory(uri, "Node", move |e| {
+            e.take_property("", "xmlnsHint");
+            if let Some(p) = e.take_property(uri, "label") {
+                assert_eq!(p.value, "Aé");
+            }
+            e.take_children()?;
+            seen.borrow_mut().push(uri);
+            Ok(Box::new(ScrollBar::new()))
+        });
+    }
+    for attrs in [
+        "xmlnsHint='p' xmlns:p='urn:a'",
+        "xmlns:p='urn:a' xmlnsHint='p'",
+    ] {
+        let xml = format!("<p:Node {attrs}><p:Node xmlnsHint='p' p:label='&#00000000065;&#x00000000E9;' xmlns:p='urn:&#00000000098;'/><p:Node xmlns:p='urn:&#x00000000061;' p:label='Aé'/></p:Node>");
+        seen.borrow_mut().clear();
+        registry.load("scope", &xml).unwrap();
+        assert_eq!(*seen.borrow(), ["urn:b", "urn:a", "urn:a"]);
+    }
+    for invalid in [
+        "&#;",
+        "&#x;",
+        "&#xD800;",
+        "&#x110000;",
+        "&#42949672960000;",
+        "&#x0;",
+        "&#-12;",
+    ] {
+        let xml = format!("<A label='{invalid}'/>");
+        assert!(fixture_context().load("character", &xml).is_err());
+    }
+}
+
+#[derive(Default)]
+struct RetainedText(String);
+impl Component for RetainedText {
+    fn measure(&self, _: crate::Size<f32>, _: crate::ScaleScope) -> crate::Size<f32> {
+        crate::Size::new_units(self.0.len() as f32, 1.)
+    }
+    fn arrange(&mut self, size: crate::Size<f32>, _: crate::ScaleScope) -> crate::Size<f32> {
+        size
+    }
+    fn render(&self, _: &mut dyn crate::Renderer, _: crate::ScaleScope) {}
+}
+impl DeclarativeComponent for RetainedText {
+    fn create_new_boxed() -> Box<dyn DeclarativeComponent> {
+        Box::new(Self::default())
+    }
+    fn can_set_text(&self) -> bool {
+        true
+    }
+    fn set_text(&mut self, text: String) -> Result<(), Box<dyn std::error::Error>> {
+        assert!(self.0.is_empty(), "setter called twice for adjacent data");
+        self.0 = text;
+
+        Ok(())
+    }
+    fn can_add_child(&self) -> bool {
+        false
+    }
+    fn add_child(
+        &mut self,
+        _: Box<dyn DeclarativeComponent>,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        Err("leaf".into())
+    }
+}
+
+#[test]
+fn comments_preserve_declarative_text_and_internal_whitespace() {
+    let mut registry = SlateContext::new();
+    registry.register_component::<RetainedText>("", "Label");
+    let label = registry
+        .load(
+            "comment",
+            "<Label>  Counter<!--a--> <!--b-->value &amp; more  </Label>",
+        )
+        .unwrap();
+    assert_eq!(
+        label.measure(
+            crate::Size::new_units(100., 10.),
+            crate::ScaleScope::new(100, 10, 1., 1.)
+        ),
+        crate::Size::new_units("  Counter value & more  ".len() as f32, 1.)
+    );
+}
+
+#[test]
+fn explicit_space_reference_is_literal_content() {
+    let mut registry = SlateContext::new();
+    registry.register_component::<RetainedText>("", "Label");
+    let label = registry.load("source", "<Label>&#32;</Label>").unwrap();
+    let scale = crate::ScaleScope::new(100, 10, 1., 1.);
+    assert_eq!(
+        label.measure(crate::Size::new_units(100., 10.), scale),
+        crate::Size::new_units(1., 1.)
+    );
+}

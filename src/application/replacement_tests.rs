@@ -108,6 +108,14 @@ fn replacement_is_atomic_across_error_redraw_resize_and_retry() {
     };
     let old = ["Counter", "value", "rectangle"];
     frame(&mut app, &old);
+    let requests = counts.redraw_requests.get();
+    let rejected = app
+        .load_and_mount(handle, &registry, "declaration", "<!DOCTYPE Root><Root/>")
+        .unwrap_err();
+    assert!(matches!(rejected, AppError::Sxml(ref e) if e.construct == "DOCTYPE"));
+    assert_eq!(counts.redraw_requests.get(), requests);
+    assert!(activity.dropped.borrow().is_empty());
+    frame(&mut app, &old);
     let changed = original.replace("Counter", "Changed");
     for (xml, discarded) in [
         (changed.replace("<Numeral/>", "<Missing/>"), vec![]),

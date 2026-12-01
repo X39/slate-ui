@@ -1,9 +1,9 @@
 ---
 phase: "02"
 slug: static-sxml-view
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: complete
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-12-01"
 ---
 
@@ -30,14 +30,14 @@ Start every implementation task with its failing regression, record the reason, 
 
 | Task ID | Plan | Wave | Requirement | Threat ref | Secure behavior | Test type and command | Test file | Status |
 |---|---|---|---|---|---|---|---|---|
-| 02-01-01 | 01 | 1 | SXML-01, 02 | T-02-01, 02 | Registered named factory produces the visible numeral | External recorder and existing Windows desktop gates | Existing example and Windows harness | Pending |
-| 02-01-02 | 01 | 1 | SXML-01, 02 | T-02-01 | Expanded names remain distinct across scope changes | Parser and external recorder gates | Existing parser and example | Pending |
-| 02-02-01 | 02 | 2 | SXML-03 | T-02-03, 04 | Scan through EOF and reject malformed input, DTDs and external entities | Parser gate | New `src/sxml/parser/tests.rs` | Pending |
-| 02-02-02 | 02 | 2 | SXML-02, 03 | T-02-05 | Locate namespace, attribute and typed-property errors | Parser gate | Same parser test module | Pending |
-| 02-03-01 | 03 | 2 | SXML-01 | T-02-07 | Literal text reaches the backend and external recorder | External recorder gate and `cargo check --locked --example retained_counter` | Existing example | Pending |
-| 02-03-02 | 03 | 2 | SXML-01, 02 | T-02-06, 07 | Changed source controls order and fitting stays inside panel bounds | External recorder and full native Rust gates | Existing example | Pending |
-| 02-04-01 | 04 | 3 | SXML-03 | T-02-08 | Same root after error, single drop after success | Public host replacement gate and `cargo test --locked --lib zero_size_suspend_restore_reuses_root` | Existing application/window test modules | Pending |
-| 02-04-02 | 04 | 3 | SXML-01, 02, 03 | T-02-08, 09, 10 | Same actual window redraws old content following a located replacement failure | Actual Windows desktop and both full Rust gates | Existing Windows harness | Pending |
+| 02-01-01 | 01 | 1 | SXML-01, 02 | T-02-01, 02 | Registered named factory produces the visible numeral | External recorder and existing Windows desktop gates | Existing example and Windows harness | Passed |
+| 02-01-02 | 01 | 1 | SXML-01, 02 | T-02-01 | Expanded names remain distinct across scope changes | Parser and external recorder gates | Existing parser and example | Passed |
+| 02-02-01 | 02 | 2 | SXML-03 | T-02-03, 04 | Scan through EOF and reject malformed input, DTDs and external entities | Parser gate | New `src/sxml/parser/tests.rs` | Passed |
+| 02-02-02 | 02 | 2 | SXML-02, 03 | T-02-05 | Locate namespace, attribute and typed-property errors | Parser gate | Same parser test module | Passed |
+| 02-03-01 | 03 | 2 | SXML-01 | T-02-07 | Literal text reaches the backend and external recorder | External recorder gate and `cargo check --locked --example retained_counter` | Existing example | Passed |
+| 02-03-02 | 03 | 2 | SXML-01, 02 | T-02-06, 07 | Changed source controls order and fitting stays inside panel bounds | External recorder and full native Rust gates | Existing example | Passed |
+| 02-04-01 | 04 | 3 | SXML-03 | T-02-08 | Same root after error, single drop after success | Public host replacement gate and `cargo test --locked --lib zero_size_suspend_restore_reuses_root` | Existing application/window test modules | Passed |
+| 02-04-02 | 04 | 3 | SXML-01, 02, 03 | T-02-08, 09, 10 | Same actual window redraws old content following a located replacement failure | Actual Windows desktop and both full Rust gates | Existing Windows harness | Passed |
 
 ## Wave 0 requirements
 
@@ -69,6 +69,6 @@ The installed Rust test runner and Python/Pillow harness already work. Implement
 
 - [x] All eight tasks have automated verification and explicit red tests.
 - [x] Existing toolchain and fixture owners identified.
-- [ ] Execution summaries record passing commands with nonzero test counts.
-- [ ] Native verification records all four desktop acceptance scenarios.
-- [ ] Phase validation audit signed off after execution.
+- [x] Execution summaries record passing commands with nonzero test counts.
+- [x] Native verification records all four desktop acceptance scenarios.
+- [x] Phase validation audit signed off after execution.

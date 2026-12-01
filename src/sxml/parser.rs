@@ -104,9 +104,20 @@ pub struct Element {
     pub name: ExpandedName,
     properties: Vec<Property>,
     content: Vec<Content>,
+    pending_text: String,
+    text_token: Option<Token>,
 }
 
 impl Element {
+    fn finish_text(&mut self) {
+        if let Some(token) = self.text_token.take() {
+            self.content
+                .push(Content::Text(token, std::mem::take(&mut self.pending_text)));
+        } else {
+            self.pending_text.clear();
+        }
+    }
+
     pub fn take_property(&mut self, namespace: &str, local: &str) -> Option<Property> {
         let index = self
             .properties
@@ -241,27 +252,35 @@ impl SlateContext {
         let mut reader = fast_xml::Reader::from_str(xml);
         reader.trim_text(false).check_comments(true);
         let mut events = Vec::new();
-        let mut namespaces = Vec::new();
-        let mut stack: Vec<Element> = Vec::new();
+        let mut namespaces = Namespaces::default();
+        let mut stack: Vec<(Element, usize)> = Vec::new();
         let mut root = None;
         let mut consumed = 0;
         loop {
             let start = reader.buffer_position();
-            let (namespace, event) = reader
-                .read_namespaced_event(&mut events, &mut namespaces)
-                .map_err(|error| {
-                    let tail = &xml[start..];
-                    if let Some(end) = tail.strip_prefix("</") {
-                        let name = end.split(|c| xml_space(c) || c == '>').next().unwrap_or("");
-                        Token::new(name, start + 2).error(error.to_string())
-                    } else if !tail.contains('>')
-                        || matches!(error, fast_xml::Error::UnexpectedEof(_))
-                    {
-                        Token::new("EOF", xml.len()).error("unterminated XML construct")
-                    } else {
-                        Token::new("XML", start).error(error.to_string())
-                    }
-                })?;
+            // Comments are the only supported <! markup. Check before asking the
+            // pinned reader to parse declaration-specific syntax.
+            let tail = xml.get(start..).unwrap_or("");
+            if tail.starts_with("<!") && !tail.starts_with("<!--") {
+                let kind = if tail.starts_with("<!DOCTYPE") {
+                    "DOCTYPE"
+                } else if tail.starts_with("<![CDATA[") {
+                    "CDATA"
+                } else {
+                    "declaration"
+                };
+                return Err(Token::new(kind, start).error("unsupported XML construct"));
+            }
+            let event = reader.read_event(&mut events).map_err(|error| {
+                if !tail.contains('>') || matches!(error, fast_xml::Error::UnexpectedEof(_)) {
+                    Token::new("EOF", xml.len()).error("unterminated XML construct")
+                } else if let Some(end) = tail.strip_prefix("</") {
+                    let name = end.split(|c| xml_space(c) || c == '>').next().unwrap_or("");
+                    Token::new(name, start + 2).error(error.to_string())
+                } else {
+                    Token::new("XML", start).error(error.to_string())
+                }
+            })?;
             let end = reader.buffer_position().min(xml.len());
             let raw = xml.get(start..end).unwrap_or("");
             // fast-xml reports one byte before the end for a final text event
@@ -283,7 +302,11 @@ impl SlateContext {
                     if root.is_some() {
                         return Err(token.error("expected a single document element"));
                     }
-                    let element_name = expanded(&token, namespace);
+                    if let Some((parent, _)) = stack.last_mut() {
+                        parent.finish_text();
+                    }
+                    let mark = namespaces.history.len();
+                    let mut literals = Vec::new();
                     let mut properties = Vec::new();
                     let mut names = std::collections::BTreeSet::new();
                     let tail_end = end - if empty { 2 } else { 1 };
@@ -294,21 +317,19 @@ impl SlateContext {
                     for attr in syntax::attributes(tail, tail_end)? {
                         let value = syntax::decode(attr.raw, &attr.token)?;
                         if attr.key == "xmlns" || attr.key.starts_with("xmlns:") {
-                            check_binding(&attr.token, &value)?;
-                            continue;
+                            namespaces.bind(&attr.token, value)?;
+                        } else {
+                            literals.push((attr.token, value));
                         }
-                        let (uri, _) = reader.attribute_namespace(attr.key.as_bytes(), &namespaces);
-                        let name = expanded(&attr.token, uri)?;
-                        if !names.insert(name.clone()) {
-                            return Err(attr.token.error("duplicate expanded property"));
-                        }
-                        properties.push(Property {
-                            name,
-                            value,
-                            token: attr.token,
-                        });
                     }
-                    let name = element_name?;
+                    let name = namespaces.expand(&token, true)?;
+                    for (token, value) in literals {
+                        let name = namespaces.expand(&token, false)?;
+                        if !names.insert(name.clone()) {
+                            return Err(token.error("duplicate expanded property"));
+                        }
+                        properties.push(Property { name, value, token });
+                    }
                     if !self.components.contains_key(&name) {
                         let why = if self
                             .components
@@ -326,12 +347,17 @@ impl SlateContext {
                         };
                         return Err(token.error(why));
                     }
-                    stack.push(Element {
-                        token,
-                        name,
-                        properties,
-                        content: Vec::new(),
-                    });
+                    stack.push((
+                        Element {
+                            token,
+                            name,
+                            properties,
+                            content: Vec::new(),
+                            pending_text: String::new(),
+                            text_token: None,
+                        },
+                        mark,
+                    ));
                     if !empty {
                         events.clear();
                         continue;
@@ -352,12 +378,14 @@ impl SlateContext {
                     if raw_text.contains("]]>") {
                         return Err(token.error("unexpected ']]>' in text"));
                     }
-                    if !word.is_empty() {
-                        let frame = stack
-                            .last_mut()
-                            .ok_or_else(|| token.error("text outside document element"))?;
+                    if let Some((frame, _)) = stack.last_mut() {
                         let value = syntax::decode(raw_text, &token)?;
-                        frame.content.push(Content::Text(token, value));
+                        if frame.text_token.is_none() && !word.is_empty() {
+                            frame.text_token = Some(token);
+                        }
+                        frame.pending_text.push_str(&value);
+                    } else if !word.is_empty() {
+                        return Err(token.error("text outside document element"));
                     }
                     events.clear();
                     continue;
@@ -376,7 +404,7 @@ impl SlateContext {
                     if consumed < xml.len() {
                         return Err(eof.error("unterminated markup"));
                     }
-                    if let Some(frame) = stack.last() {
+                    if let Some((frame, _)) = stack.last() {
                         return Err(eof.error(format!("unclosed {}", frame.token.spelling)));
                     }
                     return root.ok_or_else(|| eof.error("missing document element"));
@@ -394,12 +422,14 @@ impl SlateContext {
                     );
                 }
             }
-            let mut element = stack
+            let (mut element, mark) = stack
                 .pop()
                 .ok_or_else(|| Token::new("end tag", start).error("unexpected closing tag"))?;
+            namespaces.restore(mark);
+            element.finish_text();
             let built = self.components[&element.name](&mut element)?;
             element.finish()?;
-            if let Some(parent) = stack.last_mut() {
+            if let Some((parent, _)) = stack.last_mut() {
                 parent.content.push(Content::Child(Child {
                     token: element.token,
                     name: element.name,
@@ -433,24 +463,59 @@ fn check_binding(token: &Token, value: &str) -> Result<(), ConstructionError> {
     Ok(())
 }
 
-fn expanded(token: &Token, namespace: Option<&[u8]>) -> Result<ExpandedName, ConstructionError> {
-    let local = token.spelling.rsplit(':').next().unwrap_or("");
-    if token.spelling.starts_with("xml:") {
-        return Ok(ExpandedName {
-            namespace: XML_NAMESPACE.into(),
+#[derive(Default)]
+struct Namespaces {
+    active: BTreeMap<String, String>,
+    history: Vec<(String, Option<String>)>,
+}
+
+impl Namespaces {
+    fn bind(&mut self, token: &Token, uri: String) -> Result<(), ConstructionError> {
+        check_binding(token, &uri)?;
+        let prefix = token
+            .spelling
+            .strip_prefix("xmlns:")
+            .unwrap_or("")
+            .to_owned();
+        let previous = self.active.insert(prefix.clone(), uri);
+        self.history.push((prefix, previous));
+        Ok(())
+    }
+
+    fn restore(&mut self, mark: usize) {
+        for (prefix, previous) in self.history.drain(mark..).rev() {
+            if let Some(previous) = previous {
+                self.active.insert(prefix, previous);
+            } else {
+                self.active.remove(&prefix);
+            }
+        }
+    }
+
+    fn expand(&self, token: &Token, element: bool) -> Result<ExpandedName, ConstructionError> {
+        let (namespace, local) = match token.spelling.split_once(':') {
+            Some(("xml", local)) => (XML_NAMESPACE, local),
+            Some((prefix, local)) => {
+                let uri = self
+                    .active
+                    .get(prefix)
+                    .ok_or_else(|| token.error("undeclared namespace prefix"))?;
+                (uri.as_str(), local)
+            }
+            None => {
+                let uri = if element {
+                    self.active.get("").map(String::as_str).unwrap_or("")
+                } else {
+                    ""
+                };
+                (uri, token.spelling.as_str())
+            }
+        };
+        Ok(ExpandedName {
+            namespace: namespace.into(),
             local: local.into(),
-        });
+        })
     }
-    if namespace.is_none() && token.spelling.contains(':') {
-        return Err(token.error("undeclared namespace prefix"));
-    }
-    let uri = fast_xml::escape::unescape(namespace.unwrap_or_default())
-        .map_err(|e| token.error(e.to_string()))?;
-    let namespace = std::str::from_utf8(&uri).map_err(|e| token.error(e.to_string()))?;
-    Ok(ExpandedName {
-        namespace: namespace.into(),
-        local: local.into(),
-    })
 }
 
 #[cfg(test)]

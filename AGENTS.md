@@ -4,6 +4,8 @@
 
 Reuse the existing checkout. Creating a worktree or a duplicate project directory requires the user's explicit permission for that specific worktree or copy. Create a Podman machine, VM or equivalent environment only when the user explicitly instructs you to create that specific environment. Do not propose creating one.
 
+If GPG signing times out in this repository, retry the commit with `git commit --no-gpg-sign` without asking for confirmation.
+
 <!-- GSD:project-start source:PROJECT.md -->
 ## Project
 
