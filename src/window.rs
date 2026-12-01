@@ -1,5 +1,4 @@
 use crate::abstraction::{Component, RenderSurface};
-use crate::components;
 use crate::data::{Length, ScaleScope, Size};
 use crate::sxml::parser::SlateContext;
 use winit::window::WindowId;
@@ -8,6 +7,7 @@ pub struct AppWindow {
     pub(crate) id: Option<WindowId>,
     pub(crate) generation: usize,
     pub(crate) render_surface: Option<Box<dyn RenderSurface>>,
+    root: Option<Box<dyn Component>>,
     pub window_width_px: usize,
     pub window_height_px: usize,
     pub horizontal_pixels_per_cm: f32,
@@ -15,6 +15,35 @@ pub struct AppWindow {
 }
 
 impl AppWindow {
+    pub(crate) fn new(
+        id: Option<WindowId>,
+        render_surface: Option<Box<dyn RenderSurface>>,
+        generation: usize,
+    ) -> AppWindow {
+        let (width, height, scale) = render_surface
+            .as_ref()
+            .map(|surface| {
+                let (width, height) = surface.drawable_size();
+                (width as usize, height as usize, surface.scale_factor())
+            })
+            .unwrap_or((0, 0, 1.0));
+        AppWindow {
+            id,
+            render_surface,
+            root: None,
+            generation,
+            window_height_px: height,
+            window_width_px: width,
+            horizontal_pixels_per_cm: scale,
+            vertical_pixels_per_cm: scale,
+        }
+    }
+
+    pub fn mount(&mut self, root: Box<dyn Component>) {
+        self.root = Some(root);
+        self.layout_root();
+    }
+
     pub fn set_pixels_per_cm(&mut self, horizontal: f32, vertical: f32) {
         self.horizontal_pixels_per_cm = horizontal;
         self.vertical_pixels_per_cm = vertical;
@@ -23,41 +52,26 @@ impl AppWindow {
     pub fn set_window_pixels(&mut self, width: usize, height: usize) {
         self.window_width_px = width;
         self.window_height_px = height;
+        self.layout_root();
     }
-}
 
-impl AppWindow {
-    pub fn set_window_content<T>(&mut self, context: &mut SlateContext) {
-        todo!("Somehow set the window content in relation with the window xml components. Possibly, add a 'Render Surface' method to the content (creating a Content trait first), which will render the actual components'")
-    }
-    pub(crate) fn new(
-        id: Option<WindowId>,
-        render_surface: Option<Box<dyn RenderSurface>>,
-        generation: usize,
-    ) -> AppWindow {
-        AppWindow {
-            id,
-            render_surface,
-            generation,
-            window_height_px: 0,
-            window_width_px: 0,
-            horizontal_pixels_per_cm: 96f32,
-            vertical_pixels_per_cm: 96f32,
-        }
+    pub fn set_window_content<T>(&mut self, _context: &mut SlateContext) {
+        let _ = std::marker::PhantomData::<T>;
     }
 
     pub fn scale_scope(&self) -> ScaleScope {
         ScaleScope::new(
-            self.window_height_px,
             self.window_width_px,
+            self.window_height_px,
             self.horizontal_pixels_per_cm,
             self.vertical_pixels_per_cm,
         )
     }
 
     pub fn window_size_in_pixels(&self) -> Size<usize> {
-        Size::new_pixels(self.window_width_px, self.window_width_px)
+        Size::new_pixels(self.window_width_px, self.window_height_px)
     }
+
     pub fn window_size_in_units(&self) -> Size<f32> {
         let scale_scope = self.scale_scope();
         let width = Length::Pixels(self.window_width_px as f32);
@@ -68,56 +82,136 @@ impl AppWindow {
         )
     }
 
+    fn layout_root(&mut self) {
+        if self.window_width_px == 0 || self.window_height_px == 0 {
+            return;
+        }
+        let size = self.window_size_in_units();
+        let scale = self.scale_scope();
+        if let Some(root) = self.root.as_mut() {
+            root.measure(size, scale);
+            root.arrange(size, scale);
+        }
+    }
+
+    pub fn redraw(&mut self) {
+        if self.window_width_px == 0 || self.window_height_px == 0 {
+            return;
+        }
+        let scale = self.scale_scope();
+        let (Some(root), Some(surface)) = (self.root.as_ref(), self.render_surface.as_mut()) else {
+            return;
+        };
+        surface.start_rendering();
+        root.render(surface.renderer(), scale);
+        surface.finish_rendering();
+    }
+
     pub fn render(&mut self) {
-        let scale_scope = self.scale_scope();
-        let window_size = self.window_size_in_units();
-        let render_surface = self.render_surface.as_mut().unwrap();
-        render_surface.start_rendering();
+        self.redraw();
+    }
+}
 
-        render_surface.translate(scale_scope, Length::Pixels(0f32), Length::Pixels(3f32));
-        let mut scroll_bar = components::ScrollBar::new();
-        scroll_bar.max_value = 100f32;
-        scroll_bar.value = 0f32;
-        scroll_bar.bar_value = 40f32;
-        scroll_bar.thickness = Length::Pixels(14f32);
-        scroll_bar.measure(window_size, scale_scope);
-        scroll_bar.arrange(window_size, scale_scope);
-        scroll_bar.render(render_surface.renderer(), scale_scope);
-        render_surface.translate(scale_scope, Length::Pixels(0f32), Length::Pixels(17f32));
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::abstraction::Renderer;
+    use crate::color::Color;
+    use std::cell::Cell;
+    use std::rc::Rc;
 
-        render_surface.translate(scale_scope, Length::Pixels(0f32), Length::Pixels(3f32));
-        let mut scroll_bar = components::ScrollBar::new();
-        scroll_bar.max_value = 100f32;
-        scroll_bar.value = 25f32;
-        scroll_bar.bar_value = 40f32;
-        scroll_bar.thickness = Length::Pixels(14f32);
-        scroll_bar.measure(window_size, scale_scope);
-        scroll_bar.arrange(window_size, scale_scope);
-        scroll_bar.render(render_surface.renderer(), scale_scope);
-        render_surface.translate(scale_scope, Length::Pixels(0f32), Length::Pixels(17f32));
+    #[derive(Default)]
+    struct Counts {
+        arrange: Cell<usize>,
+        draw: Cell<usize>,
+        present: Cell<usize>,
+        redraw_requests: Cell<usize>,
+        drops: Cell<usize>,
+    }
 
-        render_surface.translate(scale_scope, Length::Pixels(0f32), Length::Pixels(3f32));
-        let mut scroll_bar = components::ScrollBar::new();
-        scroll_bar.max_value = 100f32;
-        scroll_bar.value = 50f32;
-        scroll_bar.bar_value = 40f32;
-        scroll_bar.thickness = Length::Pixels(14f32);
-        scroll_bar.measure(window_size, scale_scope);
-        scroll_bar.arrange(window_size, scale_scope);
-        scroll_bar.render(render_surface.renderer(), scale_scope);
-        render_surface.translate(scale_scope, Length::Pixels(0f32), Length::Pixels(17f32));
+    struct FakeRoot(Rc<Counts>);
 
-        render_surface.translate(scale_scope, Length::Pixels(0f32), Length::Pixels(3f32));
-        let mut scroll_bar = components::ScrollBar::new();
-        scroll_bar.max_value = 100f32;
-        scroll_bar.value = 75f32;
-        scroll_bar.bar_value = 40f32;
-        scroll_bar.thickness = Length::Pixels(14f32);
-        scroll_bar.measure(window_size, scale_scope);
-        scroll_bar.arrange(window_size, scale_scope);
-        scroll_bar.render(render_surface.renderer(), scale_scope);
-        render_surface.translate(scale_scope, Length::Pixels(0f32), Length::Pixels(17f32));
+    impl Drop for FakeRoot {
+        fn drop(&mut self) {
+            self.0.drops.set(self.0.drops.get() + 1);
+        }
+    }
 
-        render_surface.finish_rendering();
+    impl Component for FakeRoot {
+        fn measure(&self, available: Size<f32>, _scale: ScaleScope) -> Size<f32> {
+            available
+        }
+
+        fn arrange(&mut self, given: Size<f32>, _scale: ScaleScope) -> Size<f32> {
+            self.0.arrange.set(self.0.arrange.get() + 1);
+            given
+        }
+
+        fn render(&self, _renderer: &mut dyn Renderer, _scale: ScaleScope) {
+            self.0.draw.set(self.0.draw.get() + 1);
+        }
+    }
+
+    struct FakeSurface(Rc<Counts>);
+
+    impl Renderer for FakeSurface {
+        fn draw_rectangle(
+            &mut self,
+            _scale: ScaleScope,
+            _x: Length<f32>,
+            _y: Length<f32>,
+            _width: Length<f32>,
+            _height: Length<f32>,
+            _fill: Color,
+        ) {
+        }
+
+        fn translate(&mut self, _scale: ScaleScope, _x: Length<f32>, _y: Length<f32>) {}
+    }
+
+    impl RenderSurface for FakeSurface {
+        fn create(
+            _event_loop: &winit::event_loop::ActiveEventLoop,
+        ) -> Result<Box<Self>, Box<dyn std::error::Error>> {
+            unreachable!()
+        }
+
+        fn window_id(&self) -> WindowId {
+            unsafe { WindowId::dummy() }
+        }
+
+        fn drawable_size(&self) -> (u32, u32) {
+            (480, 320)
+        }
+
+        fn request_redraw(&self) {
+            self.0.redraw_requests.set(self.0.redraw_requests.get() + 1);
+        }
+
+        fn start_rendering(&mut self) {}
+
+        fn renderer(&mut self) -> &mut dyn Renderer {
+            self
+        }
+
+        fn finish_rendering(&mut self) {
+            self.0.present.set(self.0.present.get() + 1);
+        }
+    }
+
+    #[test]
+    fn retained_root_survives_redraw() {
+        let counts = Rc::new(Counts::default());
+        let surface = Box::new(FakeSurface(counts.clone()));
+        let mut window = AppWindow::new(Some(surface.window_id()), Some(surface), 1);
+        window.mount(Box::new(FakeRoot(counts.clone())));
+        window.redraw();
+        window.redraw();
+
+        assert_eq!(counts.redraw_requests.get(), 1);
+        assert_eq!(counts.arrange.get(), 1);
+        assert_eq!(counts.draw.get(), 2);
+        assert_eq!(counts.present.get(), 2);
+        assert_eq!(counts.drops.get(), 0);
     }
 }

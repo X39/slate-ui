@@ -14,6 +14,16 @@ pub trait RenderSurface: Renderer {
         Self: Sized;
 
     fn window_id(&self) -> WindowId;
+    fn drawable_size(&self) -> (u32, u32) {
+        (0, 0)
+    }
+    fn scale_factor(&self) -> f32 {
+        1.0
+    }
+    fn request_redraw(&self) {}
+    fn resize(&mut self, _width: u32, _height: u32) -> Result<(), Box<dyn Error>> {
+        Ok(())
+    }
     fn start_rendering(&mut self);
     fn renderer(&mut self) -> &mut dyn Renderer;
     fn finish_rendering(&mut self);
