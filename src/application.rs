@@ -13,6 +13,8 @@ type EventLoopAttributes = ();
 type SurfaceFactory = dyn Fn(&ActiveEventLoop) -> Result<Box<dyn RenderSurface>, Box<dyn Error>>;
 type ResumedCallback = dyn Fn(&mut App, &ActiveEventLoop) -> Result<(), Box<dyn Error>>;
 
+type ResizeCallback = dyn FnMut(&mut App, WindowHandle, u32, u32);
+
 #[derive(Debug)]
 pub enum AppError {
     Sxml(SxmlError),
@@ -53,6 +55,7 @@ pub struct WindowHandle {
 
 pub struct AppBuilder {
     resumed: Option<Box<ResumedCallback>>,
+    resized: Option<Box<ResizeCallback>>,
 }
 
 impl Default for AppBuilder {
@@ -63,7 +66,10 @@ impl Default for AppBuilder {
 
 impl AppBuilder {
     pub fn new() -> Self {
-        Self { resumed: None }
+        Self {
+            resumed: None,
+            resized: None,
+        }
     }
 
     pub fn on_resumed<F>(mut self, callback: F) -> Self
@@ -71,6 +77,15 @@ impl AppBuilder {
         F: Fn(&mut App, &ActiveEventLoop) -> Result<(), Box<dyn Error>> + 'static,
     {
         self.resumed = Some(Box::new(callback));
+        self
+    }
+
+    /// Receives successful native resizes with a positive drawable extent.
+    pub fn on_resized(
+        mut self,
+        callback: impl FnMut(&mut App, WindowHandle, u32, u32) + 'static,
+    ) -> Self {
+        self.resized = Some(Box::new(callback));
         self
     }
 
@@ -83,6 +98,7 @@ impl AppBuilder {
             .map_err(|error| Box::new(AppError::EventLoop(error)) as Box<dyn Error>)?;
         let mut app = App::new(surface_factory);
         app.resumed = self.resumed.take();
+        app.resized = self.resized.take();
         event_loop
             .run_app(&mut app)
             .map_err(|error| Box::new(AppError::EventLoop(error)) as Box<dyn Error>)?;
@@ -96,6 +112,7 @@ impl AppBuilder {
 
 pub struct App {
     resumed: Option<Box<ResumedCallback>>,
+    resized: Option<Box<ResizeCallback>>,
     windows: Vec<AppWindow>,
     last_error: Option<Box<dyn Error>>,
     surface_factory: Box<SurfaceFactory>,
@@ -108,6 +125,7 @@ impl App {
     {
         Self {
             resumed: None,
+            resized: None,
             windows: Vec::new(),
             last_error: None,
             surface_factory: Box::new(surface_factory),
@@ -262,6 +280,16 @@ impl App {
         match event {
             WindowEvent::Resized(size) if self.windows[index].is_operable() => {
                 self.windows[index].resize(size.width, size.height)?;
+                if size.width > 0 && size.height > 0 {
+                    if let Some(mut callback) = self.resized.take() {
+                        let handle = WindowHandle {
+                            index,
+                            generation: self.windows[index].generation,
+                        };
+                        callback(self, handle, size.width, size.height);
+                        self.resized = Some(callback);
+                    }
+                }
             }
             WindowEvent::ScaleFactorChanged { scale_factor, .. }
                 if self.windows[index].is_operable() =>

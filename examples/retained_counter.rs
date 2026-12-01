@@ -388,22 +388,74 @@ impl Component for CounterRoot {
 fn main() {}
 
 #[cfg(feature = "skia-gl")]
-fn main() -> std::process::ExitCode {
+fn run() -> Result<(), Box<dyn std::error::Error>> {
     use slate_ui::abstraction::RenderSurface;
     use slate_ui::application::AppBuilder;
-    use slate_ui::renderers::SkiaRenderer;
+    use slate_ui::renderers::{SkiaRenderer, SkiaTextMetrics};
+    use std::path::PathBuf;
 
-    let result = AppBuilder::new()
-        .on_resumed(|app, event_loop| {
-            let registry =
-                counter_context(Rc::new(slate_ui::renderers::SkiaTextMetrics::system()?));
+    let mut args = std::env::args_os().skip(1);
+    let mut initial = None;
+    let mut replacement = None;
+    while let Some(flag) = args.next() {
+        let target = match flag.to_str() {
+            Some("--initial") => &mut initial,
+            Some("--replacement") => &mut replacement,
+            _ => return Err(format!("unknown argument {}", flag.to_string_lossy()).into()),
+        };
+        if target.is_some() {
+            return Err(format!("duplicate argument {}", flag.to_string_lossy()).into());
+        }
+        *target = Some(PathBuf::from(args.next().ok_or_else(|| {
+            format!("expected a file after {}", flag.to_string_lossy())
+        })?));
+    }
+    let registry = Rc::new(counter_context(Rc::new(SkiaTextMetrics::system()?)));
+    let mounted = Rc::new(std::cell::Cell::new(None));
+    let mut builder = AppBuilder::new();
+    if let Some(path) = replacement {
+        let registry = registry.clone();
+        let mounted = mounted.clone();
+        let mut pending = Some(path);
+        builder = builder.on_resized(move |app, handle, width, height| {
+            if Some(handle) == mounted.get() && height > width {
+                if let Some(path) = pending.take() {
+                    let label = path.to_string_lossy();
+                    match std::fs::read_to_string(&path) {
+                        Ok(xml) => {
+                            if let Err(error) = app.load_and_mount(handle, &registry, &label, &xml)
+                            {
+                                eprintln!("{error}");
+                            }
+                        }
+                        Err(error) => eprintln!("{label}: {error}"),
+                    }
+                }
+            }
+        });
+    }
+    builder
+        .on_resumed(move |app, event_loop| {
             let handle = app.create_window(event_loop)?;
-            app.load_and_mount(handle, &registry, "counter.sxml", COUNTER_DOCUMENT)?;
+            if let Some(path) = &initial {
+                let xml = std::fs::read_to_string(path)
+                    .map_err(|e| format!("{}: {e}", path.display()))?;
+                app.load_and_mount(handle, &registry, &path.to_string_lossy(), &xml)?;
+            } else {
+                app.load_and_mount(handle, &registry, "counter.sxml", COUNTER_DOCUMENT)?;
+            }
+            mounted.set(Some(handle));
             Ok(())
         })
         .run(|event_loop| {
             SkiaRenderer::create(event_loop).map(|surface| surface as Box<dyn RenderSurface>)
-        });
+        })?;
+    Ok(())
+}
+
+#[cfg(feature = "skia-gl")]
+fn main() -> std::process::ExitCode {
+    let result = run();
     if let Err(error) = result {
         eprintln!("{error}");
         return std::process::ExitCode::FAILURE;

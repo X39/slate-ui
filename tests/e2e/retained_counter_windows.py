@@ -2,12 +2,14 @@
 import ctypes as C
 from ctypes import wintypes as W
 import json
+import os
+import tempfile
 from pathlib import Path
 import subprocess
 import time
 import unittest
 
-from PIL import ImageGrab
+from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageGrab
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -54,7 +56,76 @@ def build_example():
     raise AssertionError("Cargo did not report the example executable")
 
 
+def glyph_mask(word, scale):
+    font = ImageFont.truetype(str(Path(os.environ["WINDIR"]) / "Fonts" / "seguisb.ttf"),
+                              round(14 * scale))
+    box = font.getbbox(word)
+    mask = Image.new("L", (box[2] - box[0], box[3] - box[1]))
+    ImageDraw.Draw(mask).text((-box[0], -box[1]), word, font=font, fill=255)
+    mask = mask.point(lambda p: 255 if p >= 90 else 0)
+    return mask.crop(mask.getbbox())
+
+
+def glyph_score(actual, expected):
+    # Small differences in grid fitting change the width of a run.
+    # Compare both complete silhouettes on the same raster grid.
+    reference = expected.resize(actual.size, Image.Resampling.BILINEAR)
+    reference = reference.point(lambda p: 255 if p >= 128 else 0)
+    intersection = ImageChops.darker(actual, reference).histogram()[255]
+    union = ImageChops.lighter(actual, reference).histogram()[255]
+    return intersection / max(union, 1)
+
+
+def check_words(test, band, expected, scale):
+    # At full contrast the caption is 38/59/80 on 211/211/211.
+    mask = band.convert("L").point(lambda p: 255 if p < 150 else 0)
+    bounds = mask.getbbox()
+    test.assertIsNotNone(bounds, "no caption ink")
+    test.assertLessEqual(abs((bounds[0]+bounds[2]-band.width)/2), 3*scale)
+    ink = mask.crop(bounds)
+    columns = ink.getprojection()[0]
+    gaps = []
+    start = None
+    for i, filled in enumerate(columns):
+        if not filled and start is None:
+            start = i
+        if filled and start is not None:
+            gaps.append((i-start, start, i))
+            start = None
+    test.assertTrue(gaps, "no gap between words")
+    _, left_end, right_start = max(gaps)
+    parts = [ink.crop((0,0,left_end,ink.height)), ink.crop((right_start,0,ink.width,ink.height))]
+    for part, word, rival in zip(parts, expected, reversed(expected)):
+        actual = part.crop(part.getbbox())
+        model = glyph_mask(word, scale)
+        test.assertLessEqual(abs(model.width-actual.width), max(4, round(model.width*.12)), word)
+        test.assertLessEqual(abs(model.height-actual.height), max(2,round(scale)), word)
+        own = glyph_score(actual, model)
+        other = glyph_score(actual, glyph_mask(rival, scale))
+        test.assertGreater(own, .40, (word,own,other))
+        test.assertGreater(own, other+.06, (word,own,other))
+
+
 class RetainedCounterTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        checked(api("SetThreadDpiAwarenessContext", W.HANDLE, W.HANDLE)(-4))
+        cls.executable = build_example()
+        cls.document = (ROOT / "examples/counter.sxml").read_text(encoding="utf-8")
+
+    def test_mask_negative_controls(self):
+        for words in [(), ("value", "Counter")]:
+            band = Image.new("L",(184,24),211)
+            if words:
+                masks = [glyph_mask(w,1) for w in words]
+                x = (band.width-sum(m.width for m in masks)-4)//2
+                for m in masks:
+                    band.paste(55,(x,4,x+m.width,4+m.height),m)
+                    x += m.width+4
+                check_words(self,band,words,1)
+            with self.assertRaises(AssertionError):
+                check_words(self,band,("Counter","value"),1)
+
     def eventually(self, operation):
         deadline = time.monotonic() + 15
         while True:
@@ -82,7 +153,7 @@ class RetainedCounterTest(unittest.TestCase):
         checked(origin(self.hwnd, C.byref(point)))
         return point.x, point.y, size.right, size.bottom
 
-    def frame(self, width, height, panel_left, panel_top, panel_width, covered=False):
+    def frame(self, width, height, panel_left, panel_top, panel_width, covered=False, words=("Counter","value")):
         x, y, w, h = self.geometry()
         self.assertEqual((w, h), (round(width*self.scale), round(height*self.scale)))
         image = ImageGrab.grab((x, y, x+w, y+h), all_screens=True).convert("RGB")
@@ -101,13 +172,20 @@ class RetainedCounterTest(unittest.TestCase):
             else:
                 self.assertEqual(actual, color, f"client pixel ({px}, {py})")
 
-    def test_native_lifecycle(self):
-        checked(api("SetThreadDpiAwarenessContext", W.HANDLE, W.HANDLE)(-4))
-        self.process = subprocess.Popen([build_example()], cwd=ROOT)
+        if not covered:
+            # Include the 16 px top inset and its 16.8 px line box with a small raster margin.
+            band = image.crop(tuple(round(v*self.scale) for v in
+                (panel_left+8, panel_top+14, panel_left+panel_width-8, panel_top+35)))
+            check_words(self, band, words, self.scale)
+
+    def lifecycle(self, args=(), portrait_words=("Counter","value"), rejection=None):
+        self.process = subprocess.Popen([self.executable, *args], cwd=ROOT, stderr=subprocess.PIPE,
+                                        text=True, encoding="utf-8")
         def cleanup():
             if self.process.poll() is None:
                 self.process.kill()
             self.process.wait(timeout=10)
+            self.process.stderr.close()
         self.addCleanup(cleanup)
         self.hwnd = self.eventually(self.locate)
         self.scale = checked(dpi(self.hwnd))/96
@@ -120,7 +198,7 @@ class RetainedCounterTest(unittest.TestCase):
         checked(position(self.hwnd, None, 0, 0, outer.right-outer.left-w+round(320*self.scale),
                          outer.bottom-outer.top-h+round(480*self.scale), 0x16))
         def portrait():
-            self.frame(320, 480, 24, 160, 272)
+            self.frame(320, 480, 24, 160, 272, words=portrait_words)
         self.eventually(portrait)
         x, y, w, h = self.geometry()
         # A black STATIC popup covers precisely the client area (SS_BLACKRECT).
@@ -137,8 +215,47 @@ class RetainedCounterTest(unittest.TestCase):
         show(self.hwnd, 9)  # SW_RESTORE
         self.eventually(lambda: self.assertFalse(minimized(self.hwnd)))
         self.eventually(portrait)
+        if rejection:
+            # Another genuine resize must still present the retained original.
+            checked(position(self.hwnd, None, 0,0,outer.right-outer.left,outer.bottom-outer.top,0x16))
+            self.eventually(lambda: self.frame(480,320,80,80,320))
+            self.assertEqual(self.locate(), self.hwnd)
         checked(post(self.hwnd, 0x10, 0, 0))  # WM_CLOSE
-        self.assertEqual(self.process.wait(timeout=10), 0)
+        _, error = self.process.communicate(timeout=10)
+        self.assertEqual(self.process.returncode, 0, error)
+        if rejection:
+            self.assertEqual(error.strip(), rejection)
+        else:
+            self.assertEqual(error.strip(), "")
+
+    def test_native_lifecycle(self):
+        self.lifecycle()
+
+    def test_replacement(self):
+        with tempfile.TemporaryDirectory() as directory:
+            doc = Path(directory) / "swapped.sxml"
+            swapped = self.document.replace('Text="Counter"', 'Text="value"',1)
+            swapped = swapped.replace('Text="value"></TextBlock>', 'Text="Counter"></TextBlock>')
+            doc.write_text(swapped, encoding="utf-8")
+            self.lifecycle(("--replacement",doc),("value","Counter"))
+
+    def test_failed_replacement(self):
+        with tempfile.TemporaryDirectory() as directory:
+            doc = Path(directory) / "rejected.sxml"
+            bad = self.document.replace('Text="Counter"', 'Text="Changed"').replace('<app:Zero/>','<app:Missing/>')
+            doc.write_text(bad, encoding="utf-8")
+            self.lifecycle(("--replacement",doc), rejection=f"{doc}:7:6: app:Missing: unregistered element {{urn:slate-ui:counter}}Missing")
+
+    def test_initial_diagnostics(self):
+        with tempfile.TemporaryDirectory() as directory:
+            doc = Path(directory) / "initial.sxml"
+            for bad, detail in [("<", "1:2: EOF:"), (self.document.replace("<app:Zero/>","<app:Missing/>"),
+                    "7:6: app:Missing: unregistered element {urn:slate-ui:counter}Missing")]:
+                doc.write_text(bad,encoding="utf-8")
+                result = subprocess.run([self.executable,"--initial",doc],cwd=ROOT,
+                                        capture_output=True,text=True,encoding="utf-8",timeout=10)
+                self.assertNotEqual(result.returncode,0)
+                self.assertIn(f"{doc}:{detail}", result.stderr)
 
 
 if __name__ == "__main__":
