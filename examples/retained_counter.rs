@@ -715,3 +715,24 @@ mod tests {
         assert_eq!(root_address, &root as *const CounterRoot);
     }
 }
+
+#[cfg(test)]
+mod bound_tests {
+    use super::*;
+    use model::CounterModel;
+
+    struct Metrics;
+    impl TextMetrics for Metrics {
+        fn advance(&self, text: &str, _: ScaleScope) -> f32 { 6.*text.chars().count() as f32 }
+        fn baseline(&self, _: ScaleScope) -> f32 {12.}
+    }
+    fn bound_source() -> String {
+        COUNTER_DOCUMENT.replace("<app:Zero/>", r#"<TextBlock Text="{Binding value}"/><Button Text="Increment counter" onClick="{Callback increment}"/>"#)
+    }
+    #[test]
+    fn pointer_bound_view() {
+        let model=CounterModel::new();
+        let view=counter_context(Rc::new(Metrics)).load_bound("bound",&bound_source(),&model);
+        assert!(view.is_ok(), "registered bound view should build: {:?}", view.err());
+    }
+}
