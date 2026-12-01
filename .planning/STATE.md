@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v0.1
 milestone_name: Working SXML example
-current_phase: 01
-current_phase_name: Retained Component Host
-status: verifying
-stopped_at: Awaiting native Phase 1 visual verification
-last_updated: "2026-12-01T14:33:47.564124+00:00"
+current_phase: 2
+current_phase_name: Static SXML View
+status: planning
+stopped_at: Phase 1 complete, ready to plan Phase 2
+last_updated: "2026-12-01T14:39:31.364Z"
 last_activity: 2026-12-01
-last_activity_desc: Phase 1 implemented and reviewed. Native portrait, exposure and restore checks remain.
-state_head: 989f66b1d8970a2565b6e6477e0d7675ae5ed402
+last_activity_desc: Phase 1 complete, transitioned to Phase 2
+state_head: 3811749486c268266ff1ad73673a88353e0f3cce
 progress:
   total_phases: 4
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 4
   completed_plans: 4
-  percent: 0
+  percent: 25
 ---
 
 # Project State
@@ -25,16 +25,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-01)
 
 **Core value:** A Rust developer can describe a view in SXML, bind it to testable Rust state, and understand what went wrong when the view cannot be built or updated.
-**Current focus:** Phase 1 — Retained Component Host
+**Current focus:** Phase 2 — Static SXML View
 
 ## Current Position
 
-Phase: 01 (Retained Component Host) — AWAITING VISUAL VERIFICATION
-Plan: 4 of 4 in current phase
-Status: 4/4 plans executed. 12/14 verification criteria passed.
-Last activity: 2026-12-01 — Phase 1 fixes verified with 26 library and 4 example tests
+Phase: 2 — Static SXML View
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-01 — Phase 1 complete, transitioned to Phase 2
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [███░░░░░░░] 25%
 
 ## Performance Metrics
 
@@ -75,7 +75,6 @@ None yet.
 ### Blockers/Concerns
 
 - Exact binding syntax, child storage, and notification mechanics remain open decisions to settle against the sample in Phases 2 and 3.
-- Native verification needs the final portrait, exposure and restore observations in 01-VERIFICATION.md.
 
 ## Deferred Items
 
@@ -86,5 +85,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-01T14:13:21.330Z
-Stopped at: Awaiting native Phase 1 visual verification
+Stopped at: Phase 1 complete, ready to plan Phase 2
 Resume file: .planning/phases/01-retained-component-host/01-VERIFICATION.md

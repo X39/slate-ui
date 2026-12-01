@@ -6,7 +6,7 @@
     {
       "number": "1",
       "name": "Retained Component Host",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "2",
@@ -26,8 +26,8 @@
   ],
   "next": {
     "command": "$gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 1 of 4 · 0% · executing"
+    "label": "Advance to the next step (plan phase 2)",
+    "reason": "Phase 2 of 4 — needs a plan"
   },
-  "updated_at": "2026-12-01T14:13:18.377Z"
+  "updated_at": "2026-12-01T14:39:31.470Z"
 }

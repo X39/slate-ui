@@ -112,3 +112,12 @@ between the render steps.
 
 This may feel counter-intuitive for rust developers, but
 it is the way used by non-rust ui frameworks for a reason.
+## Native window end-to-end test
+
+From an unlocked Windows desktop with Rust, Python 3 and Pillow installed, run:
+
+```powershell
+python tests/e2e/retained_counter_windows.py
+```
+
+The test builds the locked example, opens its window briefly, checks the displayed panel and numeral at landscape and portrait sizes, covers and uncovers the client, minimizes and restores it, and closes it. Keep the desktop visible while it runs. The Linux Cargo job runs the headless layout and lifecycle tests.

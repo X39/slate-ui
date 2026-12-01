@@ -6,7 +6,7 @@ An application author first mounts a Rust component using the library's public t
 
 ## Phases
 
-- [ ] **Phase 1: Retained Component Host** - Mount and retain a programmatic component tree through public layout and rendering contracts in a resilient desktop window.
+- [x] **Phase 1: Retained Component Host** - Mount and retain a programmatic component tree through public layout and rendering contracts in a resilient desktop window. (completed 2026-12-01)
 - [ ] **Phase 2: Static SXML View** - Load the sample's static component tree from validated SXML with actionable, non-destructive errors.
 - [ ] **Phase 3: Bound Counter Interaction** - Bind typed Rust state and a command to the SXML counter without reparsing or remounting the view.
 - [ ] **Phase 4: Consumer Example and Reliability** - Prove an external crate can follow the documented path and recover from supported failures without unwinding.
@@ -24,7 +24,7 @@ An application author first mounts a Rust component using the library's public t
   3. Closing a window or delivering a late event cannot corrupt live content, and a stale public handle cannot address a replacement window that reuses its slot.
   4. A recoverable surface creation or presentation failure identifies the failed operation and leaves the caller in a documented state.
   5. Minimizing to zero drawable size and restoring has defined behavior and returns the sample to a usable rendered state.
-**Plans:** 4/4 plans executed
+**Plans:** 4/4 plans complete
 
 Plans:
 **Wave 1**
@@ -84,7 +84,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Retained Component Host | 4/4 | Awaiting native visual verification | - |
+| 1. Retained Component Host | 4/4 | Complete    | 2026-12-01 |
 | 2. Static SXML View | 0/TBD | Not started | - |
 | 3. Bound Counter Interaction | 0/TBD | Not started | - |
 | 4. Consumer Example and Reliability | 0/TBD | Not started | - |

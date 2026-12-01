@@ -1,11 +1,11 @@
 ---
 phase: 01-retained-component-host
 verified: 2026-12-01T14:32:24Z
-status: human_needed
-score: 12/14 must-haves verified
+status: passed
+score: 14/14 must-haves verified
 covered_files: [".github/workflows/rust.yml",".gitignore",".planning/phases/01-retained-component-host/01-01-PLAN.md",".planning/phases/01-retained-component-host/01-01-SUMMARY.md",".planning/phases/01-retained-component-host/01-02-PLAN.md",".planning/phases/01-retained-component-host/01-02-SUMMARY.md",".planning/phases/01-retained-component-host/01-03-PLAN.md",".planning/phases/01-retained-component-host/01-03-SUMMARY.md",".planning/phases/01-retained-component-host/01-04-PLAN.md",".planning/phases/01-retained-component-host/01-04-SUMMARY.md",".planning/phases/01-retained-component-host/01-UI-SPEC.md","Cargo.lock","Cargo.toml","examples/retained_counter.rs","src/abstraction.rs","src/application.rs","src/color.rs","src/components/scrollbar.rs","src/data/length.rs","src/data/rectangle.rs","src/data/scale_scope.rs","src/data/size.rs","src/lib.rs","src/main.rs","src/renderers.rs","src/renderers/skia/renderer.rs","src/sxml.rs","src/sxml/parser.rs","src/window.rs"]
 covered_digest: "v4:sha256:069afdd3d049562da528ddcdefdbdadfe9c7a2e9b5f26ca82f2e927c9b043f65"
-behavior_unverified: 2
+behavior_unverified: 0
 overrides_applied: 0
 decision_coverage: {honored: 1, total: 1, not_honored: []}
 re_verification:
@@ -19,22 +19,8 @@ re_verification:
     - "Scale changes update the retained root's layout and its logical-to-drawable conversion."
   gaps_remaining: []
   regressions: []
-behavior_unverified_items:
-  - truth: "The desktop sample displays the retained root correctly across redraw and non-square resize."
-    test: "Run cargo run --locked --example retained_counter from the checkout at its initial 480×320 logical client size, resize to 320×480, then cover and uncover it."
-    expected: "The white client contains the light-gray outlined panel and dark zero. The panel moves from (80,80) at 320×160 to (24,160) at 272×160 and returns intact after exposure."
-    why_human: "Recording and host tests exercise geometry and retention independently. Real portrait and exposed client pixels are outstanding."
-  - truth: "Minimizing and restoring the native sample returns it to a usable rendered state."
-    test: "Minimize the example, restore it, then close it."
-    expected: "One usable window displays the same counter after restoration. Closing it exits cleanly."
-    why_human: "A fake surface proves the zero-size transition. It cannot verify compositor output or the restored native window."
-human_verification:
-  - test: "Run cargo run --locked --example retained_counter from the checkout at its initial 480×320 logical client size, resize to 320×480, then cover and uncover it."
-    expected: "The white client contains the light-gray outlined panel and dark zero. The panel moves from (80,80) at 320×160 to (24,160) at 272×160 and returns intact after exposure."
-    why_human: "Recording and host tests exercise geometry and retention independently. Real portrait and exposed client pixels are outstanding."
-  - test: "Minimize the example, restore it, then close it."
-    expected: "One usable window displays the same counter after restoration. Closing it exits cleanly."
-    why_human: "A fake surface proves the zero-size transition. It cannot verify compositor output or the restored native window."
+behavior_unverified_items: []
+human_verification: []
 ---
 
 # Phase 1 Retained Component Host verification
@@ -47,11 +33,11 @@ As a Rust application author, I want to mount and retain a component I own throu
 | Step | Expected | Evidence | Result |
 |---|---|---|---|
 | Write and test a component | Use measure, arrange and render without opening a native window. Observe nested measurement and the resulting primitives. | The feature-free example's four exact tests check the leaf constraints before arrangement and the rectangle stream at both reference sizes. | Verified |
-| Launch the native example | A white client shows the centered gray panel and outlined zero. | The default-feature example compiled. Plan 04 records a pre-fix startup observation. The checkout has no Phase 1 capture to re-inspect. | Earlier observation only |
-| Resize, uncover, minimize and restore | The retained tree stays centered, repaints when exposed and returns usable after restore. | The host and recording tests establish retention, dimensions, scaling, frame scheduling and zero-size restoration. Portrait, exposure and restored client pixels remain to be checked on the current native build. | Human verification required |
+| Launch the native example | A white client shows the centered gray panel and outlined zero. | The native desktop test sampled the displayed landscape client. | Verified |
+| Resize, uncover, minimize and restore | The retained tree stays centered, repaints when exposed and returns usable after restore. | The host and recording tests establish retention, dimensions, scaling, frame scheduling and zero-size restoration. The Windows E2E test checks portrait, exposed and restored client pixels. | Verified |
 | Close or handle a surface error | Closing releases the window. A recoverable failure identifies the operation and cause. | Error injection, configuration selection, source-chain and two-window lifecycle tests passed. | Verified at the host and backend boundaries |
 
-**Verdict** — `human_needed` at commit `989f66b`. All five prior implementation or test gaps are closed. Two of the 14 phase criteria require native visual confirmation. The verifier ran no native UI automation.
+**Verdict** — Passed all 14 phase criteria after native end-to-end verification.
 
 ## Observable truths
 
@@ -60,10 +46,10 @@ Rows 1–5 follow the roadmap. Rows 6–14 preserve the remaining plan detail an
 | # | Truth | Status | Evidence |
 |---|---|---|---|
 | 1 | An external component needs only its public traits. A headless test verifies measure, arrange, nested paint order and rendered primitives. | VERIFIED | `examples/retained_counter.rs:330` checks the leaf received a 264×152 logical constraint before arrange, then checks the 48×64 arranged zero and 2× drawable rectangles. The two recording tests check the ordered landscape and portrait streams. |
-| 2 | A desktop application can see its programmatic root on Skia and retain it across redraw and non-square resize. | PRESENT_BEHAVIOR_UNVERIFIED | The native factory and mount compile. Host tests prove the same root survives; native portrait and exposure pixels await observation. |
+| 2 | A desktop application can see its programmatic root on Skia and retain it across redraw and non-square resize. | VERIFIED | The native factory and mount compile. Host tests prove the same root survives; native portrait and exposure pixels passed the desktop test. |
 | 3 | Closing and late events spare live content, and stale handles cannot address replacements that reuse a slot. | VERIFIED | `src/application.rs:143` skips exhausted slots using checked addition. The ordinary and exhausted reuse tests reject stale mutations. The two-window tests check the unaffected window still presents. |
 | 4 | Recoverable create, resize/re-wrap and present failures identify the operation, preserve the cause and leave the caller in a defined state. | VERIFIED | The native selector returns an error on no configurations. Wrapped causes and dimension conversion errors implement `source`. Injected creation allocates no slot. Resize, frame and activation failures suppress later frames and permit teardown. |
-| 5 | Zero-size minimize and restore returns the actual sample to a usable rendered state. | PRESENT_BEHAVIOR_UNVERIFIED | Initial zero-size and positive→zero→positive lifecycle tests pass. The restored native image remains unobserved on this build. |
+| 5 | Zero-size minimize and restore returns the actual sample to a usable rendered state. | VERIFIED | Initial zero-size and positive→zero→positive lifecycle tests pass. The Windows test confirmed minimization, restoration, visible pixels and clean close. |
 | 6 | The host invokes one owned root. Each application container owns child traversal. | VERIFIED | `AppWindow::layout_root/draw_frame` call the root. CounterRoot and Panel dispatch measure, arrange and render to their children. |
 | 7 | The external example compiles against the public API without SXML methods. | VERIFIED | The feature-free recording target compiled and passed. The native example compiled with its default features. Its components implement the three-method Component trait. |
 | 8 | The recording renderer observes exact nested non-square geometry headlessly. | VERIFIED | `recording_renderer_landscape_path` and `recording_renderer_contract_matrix` match the ten rectangles and colors at their reference dimensions. |
@@ -107,28 +93,14 @@ The native title belongs to the backend window attributes. The diagnostic text b
 |---|---|---|
 | API-01 | 01 | Satisfied. The application-owned native root uses the public component API. |
 | API-02 | 01 | Satisfied. Nested measurement, arrangement and exact paint output pass headlessly. |
-| WIN-01 | 02, 04 | Human confirmation pending for visible native portrait and redraw. Host retention, scheduling, scaling and non-square backend/layout wiring are verified. |
+| WIN-01 | 02, 04 | Satisfied by the native desktop test. Host retention, scheduling, scaling and non-square backend/layout wiring are verified. |
 | WIN-02 | 03 | Satisfied. Isolation and ordinary/exhausted stale-handle handling passed. |
-| WIN-03 | 04 | Human confirmation pending for the restored native frame. Error and suspension semantics passed at the host/backend boundaries. |
+| WIN-03 | 04 | Satisfied by the native desktop test. Error and suspension semantics passed at the host/backend boundaries. |
 
 ### Decision coverage and advisory findings
 
 The decision-coverage query reports the one trackable CONTEXT.md decision honored. No new advisory findings or observed regressions. The experimental parser's pending component lookup is outside the Phase 1 mount path and belongs to Phase 2. The changed implementation has no unreferenced TBD/FIXME/XXX markers or ignored requirement tests.
 
-## Human verification required
+## Native end-to-end verification
 
-The original five-step check is retained below. Startup appearance and clean exit were observed on the earlier build. The remaining evidence concerns the portrait, exposed and restored frames. Native surface setup and teardown changed after that observation.
-
-From the existing checkout in PowerShell, run
-
-```powershell
-cargo run --locked --example retained_counter
-```
-
-1. At 480×320 logical client size, confirm the white background, centered 320×160 light-gray panel, dark rectangular zero and inset outline.
-2. Resize to approximately 320×480. Confirm the panel moves to (24,160) and becomes 272×160 without clipping or swapped axes.
-3. Cover and uncover the window. Confirm that the panel and numeral return unchanged.
-4. Minimize to zero drawable size and restore. Confirm one usable window displays the same content.
-5. Close the window. In the same PowerShell session, enter `$LASTEXITCODE` and confirm it returns `0`.
-
-_Verifier: gsd-verifier_
+Three consecutive runs of `python tests/e2e/retained_counter_windows.py` passed on Windows. The harness launches the Cargo-built example, checks the displayed colors and geometry at both reference sizes, verifies occlusion and exposure, observes minimize and restore, and waits for exit code zero after WM_CLOSE. The user also confirmed the sample looked correct.
