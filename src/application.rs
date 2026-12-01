@@ -134,13 +134,16 @@ impl App {
     ) -> Result<WindowHandle, AppError> {
         let native_id = surface.window_id();
 
-        if let Some((index, vacant)) = self
+        if let Some((index, vacant, generation)) = self
             .windows
             .iter_mut()
             .enumerate()
-            .find(|(_, window)| window.is_vacant())
+            .filter(|(_, window)| window.is_vacant())
+            .find_map(|(index, window)| {
+                let generation = window.generation.checked_add(1)?;
+                Some((index, window, generation))
+            })
         {
-            let generation = vacant.generation.saturating_add(1);
             *vacant = AppWindow::new(Some(native_id), Some(surface), generation);
             return Ok(WindowHandle { index, generation });
         }
@@ -426,6 +429,35 @@ mod tests {
         assert!(app.redraw(original).is_err());
         assert_eq!(replacement_counts.draws.get(), 0);
         assert_eq!(replacement_counts.presents.get(), 0);
+    }
+
+    #[test]
+    fn exhausted_slot_never_reissues_its_last_handle() {
+        let id = WindowId::dummy();
+        let counts = Rc::new(Counts::default());
+        let mut app = test_app();
+        let surface = || {
+            Box::new(FakeSurface {
+                id,
+                counts: counts.clone(),
+            })
+        };
+        let mut last = app.insert_surface(surface()).unwrap();
+        app.windows[last.index].generation = usize::MAX;
+        last.generation = usize::MAX;
+        app.close(last).unwrap();
+        app.destroy_window(id);
+
+        let replacement = app.insert_surface(surface()).unwrap();
+        assert_ne!(replacement.index, last.index);
+        assert!(app.mount(last, Box::new(FakeRoot)).is_err());
+        assert!(app.close(last).is_err());
+        assert!(app.resize(last, 1, 1).is_err());
+        assert!(app.redraw(last).is_err());
+        app.mount(replacement, Box::new(FakeRoot)).unwrap();
+        app.handle_window_event(id, WindowEvent::RedrawRequested)
+            .unwrap();
+        assert_eq!(counts.presents.get(), 1);
     }
 
     #[test]
