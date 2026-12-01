@@ -369,6 +369,8 @@ impl SlateContext {
         xml: &str,
         bindings: &mut Bindings<'_>,
     ) -> Result<Box<dyn Component>, ConstructionError> {
+        #[cfg(test)]
+        PARSES.set(PARSES.get() + 1);
         if let Some((at, c)) = xml.char_indices().find(|&(_, c)| !syntax::legal_char(c)) {
             return Err(
                 Token::new(&format!("U+{:04X}", c as u32), at).error("illegal XML character")

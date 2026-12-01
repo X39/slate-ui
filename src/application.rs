@@ -306,6 +306,11 @@ impl App {
         event_loop.exit();
     }
 
+    // Updates wake the loop through its proxy. A settled application waits for OS events.
+    fn prepare_to_wait(&mut self) -> winit::event_loop::ControlFlow {
+        winit::event_loop::ControlFlow::Wait
+    }
+
     fn active_window_count(&self) -> usize {
         self.windows
             .iter()
@@ -393,7 +398,9 @@ impl ApplicationHandler<EventLoopAttributes> for App {
         }
     }
 
-    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {}
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        event_loop.set_control_flow(self.prepare_to_wait());
+    }
 }
 
 #[cfg(test)]
@@ -415,6 +422,7 @@ mod tests {
         fail_close: Cell<bool>,
         redraw_requests: Cell<usize>,
         presents: Cell<usize>,
+        finished_frames: Cell<usize>,
         fail_present: Cell<bool>,
         fail_resize: Cell<bool>,
     }
@@ -510,6 +518,9 @@ mod tests {
             if self.counts.fail_present.get() {
                 return Err(std::io::Error::other("could not present target").into());
             }
+            self.counts
+                .finished_frames
+                .set(self.counts.finished_frames.get() + 1);
             Ok(())
         }
     }

@@ -273,6 +273,13 @@ pub(super) struct RootWork {
 #[cfg(test)]
 thread_local! { pub(super) static ROOT_WORK: std::cell::Cell<RootWork> = std::cell::Cell::new(RootWork::default()); }
 
+#[cfg(test)]
+fn count_work(update: impl FnOnce(&mut RootWork)) {
+    let mut work=ROOT_WORK.get();
+    update(&mut work);
+    ROOT_WORK.set(work);
+}
+
 pub(super) struct CounterRoot {
     width: f32,
     height: f32,
@@ -286,6 +293,8 @@ const APP_NAMESPACE: &str = "urn:slate-ui:counter";
 
 impl CounterRoot {
     pub(super) fn new(caption: Box<dyn Component>, zero: Box<dyn Component>) -> Self {
+        #[cfg(test)]
+        count_work(|w| w.builds += 1);
         Self {
             width: 0.0,
             height: 0.0,
@@ -365,6 +374,8 @@ impl Component for CounterRoot {
             .pointer(event.relative_to(self.panel_x, self.panel_y))
     }
     fn measure(&self, available: Size<f32>, scale: ScaleScope) -> Size<f32> {
+        #[cfg(test)]
+        count_work(|w| w.measures += 1);
         let (width, height) = logical_size(available, scale);
         self.panel.measure(
             Size::new_units(
@@ -377,6 +388,8 @@ impl Component for CounterRoot {
     }
 
     fn arrange(&mut self, given: Size<f32>, scale: ScaleScope) -> Size<f32> {
+        #[cfg(test)]
+        count_work(|w| w.arrangements += 1);
         (self.width, self.height) = logical_size(given, scale);
         let panel_width = f32::min(320.0, (self.width - 48.0).max(0.0));
         let panel_height = f32::min(160.0, (self.height - 48.0).max(0.0));
@@ -391,6 +404,8 @@ impl Component for CounterRoot {
     }
 
     fn render(&self, renderer: &mut dyn Renderer, scale: ScaleScope) {
+        #[cfg(test)]
+        count_work(|w| w.draws += 1);
         draw_rect(
             renderer,
             scale,
