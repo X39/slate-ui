@@ -33,7 +33,7 @@ impl AppWindow {
         let (width, height, scale) = render_surface
             .as_ref()
             .map(|surface| {
-                let (width, height) = surface.drawable_size();
+                let (width, height) = surface.initial_drawable_size();
                 (width as usize, height as usize, surface.scale_factor())
             })
             .unwrap_or((0, 0, 1.0));
@@ -410,6 +410,27 @@ mod tests {
         counts.fail_present.set(false);
         window.redraw().unwrap();
         assert_eq!(counts.present.get(), 1);
+    }
+
+    #[test]
+    fn initially_zero_sized_surface_retains_mount_until_first_positive_resize() {
+        let counts = Rc::new(Counts::default());
+        counts.drawable_size.set(Some((0, 320)));
+        let surface = Box::new(FakeSurface(counts.clone()));
+        let mut window = AppWindow::new(Some(surface.window_id()), Some(surface), 1);
+        window.mount(Box::new(FakeRoot(counts.clone())));
+        window.redraw().unwrap();
+        assert_eq!(window.state, WindowState::Suspended);
+        assert_eq!(counts.arrange.get(), 0);
+        assert_eq!(counts.redraw_requests.get(), 0);
+        assert_eq!(counts.present.get(), 0);
+
+        window.resize(320, 480).unwrap();
+        window.redraw().unwrap();
+        assert_eq!(counts.arrange.get(), 1);
+        assert_eq!(counts.redraw_requests.get(), 1);
+        assert_eq!(counts.present.get(), 1);
+        assert_eq!(counts.drops.get(), 0);
     }
 
     #[test]

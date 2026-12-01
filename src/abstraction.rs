@@ -18,6 +18,10 @@ pub trait RenderSurface: Renderer {
     fn drawable_size(&self) -> (u32, u32) {
         (0, 0)
     }
+    /// Dimensions used during creation, including a deferred zero-sized drawable.
+    fn initial_drawable_size(&self) -> (u32, u32) {
+        self.drawable_size()
+    }
     fn scale_factor(&self) -> f32 {
         1.0
     }
