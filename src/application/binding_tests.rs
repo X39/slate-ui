@@ -303,67 +303,137 @@ fn binding_lifecycle_suspend_restore_and_other_window() {
 
 #[test]
 fn pointer_host_cancels_stale_activations() {
-    use winit::event::{DeviceId,ElementState,MouseButton};
     use winit::dpi::PhysicalPosition;
-    struct Commands { model: Model, calls: Rc<Cell<usize>> }
+    use winit::event::{DeviceId, ElementState, MouseButton};
+    struct Commands {
+        model: Model,
+        calls: Rc<Cell<usize>>,
+    }
     impl crate::ViewModel for Commands {
-        fn resolve(&self,name:&str)->Option<crate::Member>{
-            if name!="increment" {return self.model.resolve(name);}
-            let calls=self.calls.clone();
-            let value=self.model.value.clone();
-            Some(crate::Member::Command(crate::Command::new(move|| {calls.set(calls.get()+1);value.set(value.get()+1);})))
+        fn resolve(&self, name: &str) -> Option<crate::Member> {
+            if name != "increment" {
+                return self.model.resolve(name);
+            }
+            let calls = self.calls.clone();
+            let value = self.model.value.clone();
+            Some(crate::Member::Command(crate::Command::new(move || {
+                calls.set(calls.get() + 1);
+                value.set(value.get() + 1);
+            })))
         }
     }
-    let model=Commands{model:Model::new(),calls:Rc::default()};
-    let mut h=Harness::new();
-    crate::components::Button::register(&mut h.registry,Rc::new(Metrics));
-    let button=r#"<Button xmlns="http://slate-ui.dev/schema" Text="Add" onClick="{Callback increment}"/>"#;
-    let mount=|h:&mut Harness| h.app.load_and_mount_bound(h.handle,&h.registry,"counter",button,&model).unwrap();
+    let model = Commands {
+        model: Model::new(),
+        calls: Rc::default(),
+    };
+    let mut h = Harness::new();
+    crate::components::Button::register(&mut h.registry, Rc::new(Metrics));
+    let button =
+        r#"<Button xmlns="http://slate-ui.dev/schema" Text="Add" onClick="{Callback increment}"/>"#;
+    let mount = |h: &mut Harness| {
+        h.app
+            .load_and_mount_bound(h.handle, &h.registry, "counter", button, &model)
+            .unwrap()
+    };
     mount(&mut h);
-    let id2=WindowId::from(2);
-    let second=h.app.insert_surface(Box::new(FakeSurface{id:id2,counts:Rc::default()})).unwrap();
-    h.app.load_and_mount_bound(second,&h.registry,"other",button,&model).unwrap();
-    let mouse=|state,button| WindowEvent::MouseInput {device_id:DeviceId::dummy(),state,button};
-    let position=|| WindowEvent::CursorMoved{device_id:DeviceId::dummy(),position:PhysicalPosition::new(40.,40.)};
-    let down=||mouse(ElementState::Pressed,MouseButton::Left);
-    let up=||mouse(ElementState::Released,MouseButton::Left);
-    h.app.handle_window_event(h.id,down()).unwrap();
-    h.app.handle_window_event(h.id,position()).unwrap();
-    h.app.handle_window_event(h.id,up()).unwrap();
-    for state in [ElementState::Pressed,ElementState::Released] {
-        h.app.handle_window_event(h.id,mouse(state,MouseButton::Right)).unwrap();
+    let id2 = WindowId::from(2);
+    let second = h
+        .app
+        .insert_surface(Box::new(FakeSurface {
+            id: id2,
+            counts: Rc::default(),
+        }))
+        .unwrap();
+    h.app
+        .load_and_mount_bound(second, &h.registry, "other", button, &model)
+        .unwrap();
+    let mouse = |state, button| WindowEvent::MouseInput {
+        device_id: DeviceId::dummy(),
+        state,
+        button,
+    };
+    let position = || WindowEvent::CursorMoved {
+        device_id: DeviceId::dummy(),
+        position: PhysicalPosition::new(40., 40.),
+    };
+    let down = || mouse(ElementState::Pressed, MouseButton::Left);
+    let up = || mouse(ElementState::Released, MouseButton::Left);
+    h.app.handle_window_event(h.id, down()).unwrap();
+    h.app.handle_window_event(h.id, position()).unwrap();
+    h.app.handle_window_event(h.id, up()).unwrap();
+    for state in [ElementState::Pressed, ElementState::Released] {
+        h.app
+            .handle_window_event(h.id, mouse(state, MouseButton::Right))
+            .unwrap();
     }
-    assert_eq!(model.calls.get(),0);
-    for transition in ["focus","resize","scale","suspend","bound","static","direct","rejected bound","rejected static","close"] {
-        h.app.handle_window_event(h.id,position()).unwrap();
-        h.app.handle_window_event(h.id,down()).unwrap();
-        h.app.handle_window_event(id2,position()).unwrap();
-        h.app.handle_window_event(id2,up()).unwrap();
+    assert_eq!(model.calls.get(), 0);
+    for transition in [
+        "focus",
+        "resize",
+        "scale",
+        "suspend",
+        "bound",
+        "static",
+        "direct",
+        "rejected bound",
+        "rejected static",
+        "close",
+    ] {
+        h.app.handle_window_event(h.id, position()).unwrap();
+        h.app.handle_window_event(h.id, down()).unwrap();
+        h.app.handle_window_event(id2, position()).unwrap();
+        h.app.handle_window_event(id2, up()).unwrap();
         match transition {
-            "focus"=>{h.app.handle_window_event(h.id,WindowEvent::Focused(false)).unwrap();},
-            "resize"=>h.app.resize(h.handle,300,300).unwrap(),
-            "scale"=>h.app.windows[h.handle.index].scale_factor_changed(1.75).unwrap(),
-            "suspend"=>{h.app.resize(h.handle,0,20).unwrap();h.app.resize(h.handle,480,320).unwrap();},
-            "bound"=>mount(&mut h),
-            "static"=>h.app.load_and_mount(h.handle,&h.registry,"new","<Numeral/>").unwrap(),
-            "direct"=>h.app.mount(h.handle,Box::new(FakeRoot)).unwrap(),
-            "rejected static"=>{h.app.load_and_mount(h.handle,&h.registry,"bad","<Missing/>").unwrap_err();},
-            "rejected bound"=>{
-                let bad=format!("<Root>{}{}</Root>",SOURCE,button.replace("Callback increment","Callback typo"));
-                h.app.load_and_mount_bound(h.handle,&h.registry,"bad",&bad,&model).unwrap_err();
-            },
-            _=>h.app.close(h.handle).unwrap(),
+            "focus" => {
+                h.app
+                    .handle_window_event(h.id, WindowEvent::Focused(false))
+                    .unwrap();
+            }
+            "resize" => h.app.resize(h.handle, 300, 300).unwrap(),
+            "scale" => h.app.windows[h.handle.index]
+                .scale_factor_changed(1.75)
+                .unwrap(),
+            "suspend" => {
+                h.app.resize(h.handle, 0, 20).unwrap();
+                h.app.resize(h.handle, 480, 320).unwrap();
+            }
+            "bound" => mount(&mut h),
+            "static" => h
+                .app
+                .load_and_mount(h.handle, &h.registry, "new", "<Numeral/>")
+                .unwrap(),
+            "direct" => h.app.mount(h.handle, Box::new(FakeRoot)).unwrap(),
+            "rejected static" => {
+                h.app
+                    .load_and_mount(h.handle, &h.registry, "bad", "<Missing/>")
+                    .unwrap_err();
+            }
+            "rejected bound" => {
+                let bad = format!(
+                    "<Root>{}{}</Root>",
+                    SOURCE,
+                    button.replace("Callback increment", "Callback typo")
+                );
+                h.app
+                    .load_and_mount_bound(h.handle, &h.registry, "bad", &bad, &model)
+                    .unwrap_err();
+            }
+            _ => h.app.close(h.handle).unwrap(),
         }
-        let previous=model.calls.get();
-        h.app.handle_window_event(h.id,up()).unwrap();
-        assert_eq!(model.calls.get(),previous,"stale {transition} gesture");
-        if transition=="close" {break;}
-        if matches!(transition,"direct"|"static") {mount(&mut h);}
-        h.app.handle_window_event(h.id,position()).unwrap();
-        h.app.handle_window_event(h.id,down()).unwrap();
-        h.app.handle_window_event(h.id,up()).unwrap();
-        h.app.handle_window_event(h.id,up()).unwrap();
-        assert_eq!(model.calls.get(),previous+1);
-        assert_eq!(model.model.value.get(),model.calls.get() as i32);
+        let previous = model.calls.get();
+        h.app.handle_window_event(h.id, up()).unwrap();
+        assert_eq!(model.calls.get(), previous, "stale {transition} gesture");
+        if transition == "close" {
+            break;
+        }
+        if matches!(transition, "direct" | "static") {
+            mount(&mut h);
+        }
+        h.app.handle_window_event(h.id, position()).unwrap();
+        h.app.handle_window_event(h.id, down()).unwrap();
+        h.app.handle_window_event(h.id, up()).unwrap();
+        h.app.handle_window_event(h.id, up()).unwrap();
+        assert_eq!(model.calls.get(), previous + 1);
+        assert_eq!(model.model.value.get(), model.calls.get() as i32);
     }
 }

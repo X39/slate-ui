@@ -56,8 +56,10 @@ impl Component for Button {
         Size::new_units(self.metrics.advance(&self.label, scale) + 32., 44.)
     }
     fn arrange(&mut self, given: Size<f32>, scale: ScaleScope) -> Size<f32> {
-        self.width = scale.to_units_horizontal(given.width);
-        self.height = scale.to_units_vertical(given.height);
+        let width_px: f32 = scale.to_pixels_horizontal(given.width);
+        let height_px: f32 = scale.to_pixels_vertical(given.height);
+        self.width = scale.to_units_horizontal(Length::Pixels(width_px));
+        self.height = scale.to_units_vertical(Length::Pixels(height_px));
         self.label_x = (self.width - self.metrics.advance(&self.label, scale)) / 2.;
         self.baseline = (self.height - LABEL_LINE_HEIGHT) / 2. + self.metrics.baseline(scale);
         if self.width <= 0. || self.height <= 0. {

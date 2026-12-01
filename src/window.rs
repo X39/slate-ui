@@ -74,6 +74,7 @@ impl AppWindow {
     }
 
     pub fn mount(&mut self, root: Box<dyn Component>) {
+        self.cancel_pointer();
         self.mounted = Some(Mount {
             root,
             observers: None,
@@ -87,6 +88,7 @@ impl AppWindow {
         view: crate::sxml::parser::BoundView,
         wake: impl Fn(Arc<()>) + 'static,
     ) {
+        self.cancel_pointer();
         self.mounted = None;
         let identity = Arc::new(());
         let dirty = Rc::new(Cell::new(false));
@@ -130,27 +132,36 @@ impl AppWindow {
         }
     }
 
-    pub(crate) fn cursor_moved(&mut self, x:f32, y:f32) {
-        self.cursor=Some((x,y));
-        let (x,y)=self.logical_cursor().unwrap();
-        self.pointer(crate::PointerEvent::Move(x,y));
+    pub(crate) fn cursor_moved(&mut self, x: f32, y: f32) {
+        self.cursor = Some((x, y));
+        let (x, y) = self.logical_cursor().unwrap();
+        self.pointer(crate::PointerEvent::Move(x, y));
     }
 
-    fn logical_cursor(&self) -> Option<(f32,f32)> {
-        let scale=self.scale_scope();
-        self.cursor.map(|(x,y)| (scale.to_units_horizontal(Length::Pixels(x)),scale.to_units_vertical(Length::Pixels(y))))
+    fn logical_cursor(&self) -> Option<(f32, f32)> {
+        let scale = self.scale_scope();
+        self.cursor.map(|(x, y)| {
+            (
+                scale.to_units_horizontal(Length::Pixels(x)),
+                scale.to_units_vertical(Length::Pixels(y)),
+            )
+        })
+    }
+
+    pub(crate) fn cancel_pointer(&mut self) {
+        self.pointer(crate::PointerEvent::Cancel);
     }
 
     pub(crate) fn cursor_left(&mut self) {
-        self.cursor=None;
+        self.cursor = None;
         self.pointer(crate::PointerEvent::Leave);
     }
 
-    pub(crate) fn primary_button(&mut self, down:bool) {
-        match (down,self.logical_cursor()) {
-            (true,Some((x,y))) => self.pointer(crate::PointerEvent::PrimaryDown(x,y)),
-            (false,Some((x,y))) => self.pointer(crate::PointerEvent::PrimaryUp(x,y)),
-            (_,None) => self.pointer(crate::PointerEvent::Cancel),
+    pub(crate) fn primary_button(&mut self, down: bool) {
+        match (down, self.logical_cursor()) {
+            (true, Some((x, y))) => self.pointer(crate::PointerEvent::PrimaryDown(x, y)),
+            (false, Some((x, y))) => self.pointer(crate::PointerEvent::PrimaryUp(x, y)),
+            (_, None) => self.pointer(crate::PointerEvent::Cancel),
         }
     }
 
@@ -195,6 +206,9 @@ impl AppWindow {
         if self.can_close() {
             self.detach_observers();
             self.state = WindowState::Closing;
+            if let Some(mount) = self.mounted.as_mut() {
+                mount.root.pointer(crate::PointerEvent::Cancel);
+            }
             return self.release_surface();
         }
         Ok(())
@@ -240,6 +254,7 @@ impl AppWindow {
         if !self.is_operable() {
             return Ok(());
         }
+        self.cancel_pointer();
         self.window_width_px = width as usize;
         self.window_height_px = height as usize;
         if width == 0 || height == 0 {

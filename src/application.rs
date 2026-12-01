@@ -250,6 +250,7 @@ impl App {
         xml: &str,
     ) -> Result<(), AppError> {
         let window = self.resolve_mut(handle, AppWindow::is_operable)?;
+        window.cancel_pointer();
         let candidate = registry.load(source_name, xml).map_err(AppError::Sxml)?;
         window.mount(candidate);
         Ok(())
@@ -265,6 +266,7 @@ impl App {
     ) -> Result<(), AppError> {
         let sender = self.send_wake.clone();
         let window = self.resolve_mut(handle, AppWindow::is_operable)?;
+        window.cancel_pointer();
         let view = registry
             .load_bound(source_name, xml, model)
             .map_err(AppError::Sxml)?;
@@ -338,11 +340,16 @@ impl App {
             {
                 self.windows[index].scale_factor_changed(scale_factor as f32)?;
             }
-            WindowEvent::CursorMoved {position,..} if self.windows[index].is_live() => {
+            WindowEvent::CursorMoved { position, .. } if self.windows[index].is_live() => {
                 self.windows[index].cursor_moved(position.x as f32, position.y as f32);
             }
-            WindowEvent::CursorLeft {..} => self.windows[index].cursor_left(),
-            WindowEvent::MouseInput {state, button: winit::event::MouseButton::Left, ..} => {
+            WindowEvent::Focused(false) => self.windows[index].cancel_pointer(),
+            WindowEvent::CursorLeft { .. } => self.windows[index].cursor_left(),
+            WindowEvent::MouseInput {
+                state,
+                button: winit::event::MouseButton::Left,
+                ..
+            } => {
                 self.windows[index].primary_button(state == winit::event::ElementState::Pressed);
             }
             WindowEvent::RedrawRequested => {

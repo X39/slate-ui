@@ -552,6 +552,62 @@ mod bound_tests {
         assert!(frame.words.iter().any(|w| w.text == "42"));
     }
     #[test]
+    fn pointer_bounds_and_feedback() {
+        use slate_ui::PointerEvent::*;
+        use std::cell::Cell;
+        let mut model = CounterModel::new();
+        let calls = Rc::new(Cell::new(0));
+        let record = calls.clone();
+        let increment = model.increment.clone();
+        model.increment = slate_ui::Command::new(move || {
+            record.set(record.get() + 1);
+            increment.invoke();
+        });
+        let mut root = counter_context(Rc::new(Metrics))
+            .load_bound("bound", COUNTER_DOCUMENT, &model)
+            .unwrap()
+            .root;
+        let density = 1.75;
+        let frame = arrange_frame(&mut *root, 481., 321., density);
+        let b = frame
+            .operations
+            .iter()
+            .find(|r| r.width == 144. * density)
+            .unwrap();
+        let (left, top, right, bottom) = (
+            b.x / density,
+            b.y / density,
+            (b.x + b.width) / density,
+            (b.y + b.height) / density,
+        );
+        for (x, y) in [(right, top), (left, bottom), (left - 1., top)] {
+            assert!(!root.pointer(PrimaryDown(x, y)));
+            root.pointer(Move(left + 1., top + 1.));
+            assert!(!root.pointer(PrimaryUp(left + 1., top + 1.)));
+        }
+        let scale = ScaleScope::new(842, 562, density, density);
+        let paint = |root: &dyn Component| {
+            let mut r = RecordingRenderer::default();
+            root.render(&mut r, scale);
+            r
+        };
+        assert!(root.pointer(PrimaryDown(left, top)));
+        let pressed = paint(&*root);
+        assert!(pressed.operations.iter().any(|r| r.color == Color::WHITE
+            && r.width == (136. * density).round()
+            && r.height == density.round()));
+        assert!(root.pointer(Leave));
+        assert_eq!(paint(&*root).operations, frame.operations);
+        assert!(root.pointer(Move(left + 1., top + 1.)));
+        assert_eq!(paint(&*root).operations, pressed.operations);
+        assert!(root.pointer(PrimaryUp(right, top)));
+        assert_eq!(calls.get(), 0);
+        assert!(root.pointer(PrimaryDown(left, top)));
+        assert!(root.pointer(PrimaryUp(left, top)));
+        assert!(!root.pointer(PrimaryUp(left, top)));
+        assert_eq!(calls.get(), 1);
+    }
+    #[test]
     fn pointer_bound_view() {
         let model = CounterModel::new();
         let view = counter_context(Rc::new(Metrics)).load_bound("bound", COUNTER_DOCUMENT, &model);

@@ -10,6 +10,15 @@ pub(super) fn logical_size(size: Size<f32>, scale: ScaleScope) -> (f32, f32) {
     )
 }
 
+fn pixel_aligned_origin(scale: ScaleScope, x: f32, y: f32) -> (f32, f32) {
+    let px: f32 = scale.to_pixels_horizontal(Length::Units(x));
+    let py: f32 = scale.to_pixels_vertical(Length::Units(y));
+    (
+        scale.to_units_horizontal(Length::Pixels(px)),
+        scale.to_units_vertical(Length::Pixels(py)),
+    )
+}
+
 fn draw_rect(
     renderer: &mut dyn Renderer,
     scale: ScaleScope,
@@ -157,8 +166,8 @@ impl Component for Panel {
                 Size::new_units(0., 0.)
             };
             self.caption.arrange(caption_size, scale);
-            self.button_x = (self.width - width) / 2.;
-            self.button_y = button_top;
+            (self.button_x, self.button_y) =
+                pixel_aligned_origin(scale, (self.width - width) / 2., button_top);
             let button_size = if show_button {
                 Size::new_units(width, 44.)
             } else {
@@ -359,8 +368,11 @@ impl Component for CounterRoot {
         (self.width, self.height) = logical_size(given, scale);
         let panel_width = f32::min(320.0, (self.width - 48.0).max(0.0));
         let panel_height = f32::min(160.0, (self.height - 48.0).max(0.0));
-        self.panel_x = (self.width - panel_width) / 2.0;
-        self.panel_y = (self.height - panel_height) / 2.0;
+        (self.panel_x, self.panel_y) = pixel_aligned_origin(
+            scale,
+            (self.width - panel_width) / 2.,
+            (self.height - panel_height) / 2.,
+        );
         self.panel
             .arrange(Size::new_units(panel_width, panel_height), scale);
         given
