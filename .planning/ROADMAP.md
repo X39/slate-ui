@@ -24,14 +24,14 @@ An application author first mounts a Rust component using the library's public t
   3. Closing a window or delivering a late event cannot corrupt live content, and a stale public handle cannot address a replacement window that reuses its slot.
   4. A recoverable surface creation or presentation failure identifies the failed operation and leaves the caller in a documented state.
   5. Minimizing to zero drawable size and restoring has defined behavior and returns the sample to a usable rendered state.
-**Plans:** 1/4 plans executed
+**Plans:** 2/4 plans executed
 
 Plans:
 **Wave 1**
 - [x] 01-01-PLAN.md — Establish the public component contract and exact recording-renderer proof.
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 01-02-PLAN.md — Mount and resize the retained application root through the real redraw-driven host.
+- [x] 01-02-PLAN.md — Mount and resize the retained application root through the real redraw-driven host.
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 01-03-PLAN.md — Enforce generation-safe window lifecycle and harmless late events.
@@ -84,7 +84,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Retained Component Host | 1/4 | Ready to execute | - |
+| 1. Retained Component Host | 2/4 | Ready to execute | - |
 | 2. Static SXML View | 0/TBD | Not started | - |
 | 3. Bound Counter Interaction | 0/TBD | Not started | - |
 | 4. Consumer Example and Reliability | 0/TBD | Not started | - |

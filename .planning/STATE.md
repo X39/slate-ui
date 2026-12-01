@@ -5,16 +5,16 @@ milestone_name: Working SXML example
 current_phase: 01
 current_phase_name: Retained Component Host
 status: executing
-stopped_at: Completed 01-01-PLAN.md
-last_updated: "2026-12-01T13:47:51.820Z"
+stopped_at: Completed 01-02-PLAN.md
+last_updated: "2026-12-01T13:55:53.205Z"
 last_activity: 2026-12-01
 last_activity_desc: Phase 1 planned with public-contract, retained-host, lifecycle, and surface-recovery slices
-state_head: 6a61d20d7b1d6418343ea802921f01bf8ab6525f
+state_head: 7c3a097f17e9f87417bce60f73d299c103460a87
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 4
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 01 (Retained Component Host) — READY TO EXECUTE
-Plan: 1 of 4 in current phase
+Plan: 2 of 4 in current phase
 Status: Ready to execute
 Last activity: 2026-12-01 — Phase 1 planned in four validated execution waves
 
@@ -44,6 +44,7 @@ No implementation plans have run yet.
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 01 P01 | 8min | 2 tasks | 12 files |
+| Phase 01 P02 | 4min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -58,6 +59,8 @@ Decisions are logged in PROJECT.md Key Decisions table. Current roadmap implicat
 - The mounted view is retained across updates, and recording-renderer counts provide evidence before performance optimizations are introduced.
 - [Phase 01]: Retained Component contains only measure, arrange, and render; declarative construction is a separate capability.
 - [Phase 01]: Application containers own child traversal and use balanced renderer translations for nested arranged geometry.
+- [Phase 01]: Native surfaces are created from resumed and frames are produced only for RedrawRequested.
+- [Phase 01]: One AppWindow owns one boxed root and lays it out only on mount or positive size change.
 
 ### Pending Todos
 
@@ -76,6 +79,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-01T13:47:51.603Z
-Stopped at: Completed 01-01-PLAN.md
+Last session: 2026-12-01T13:55:53.093Z
+Stopped at: Completed 01-02-PLAN.md
 Resume file: None
