@@ -1,4 +1,6 @@
+use crate::abstraction::ContextRegisterable;
 use crate::abstraction::{Component, DeclarativeComponent};
+use crate::components::ScrollBar;
 use fast_xml::events::Event;
 use std::collections::BTreeMap;
 use std::fmt;
@@ -138,9 +140,18 @@ impl Element {
 
 type Factory = dyn Fn(&mut Element) -> Result<Built, ConstructionError>;
 
-#[derive(Default)]
 pub struct SlateContext {
     components: BTreeMap<ExpandedName, Box<Factory>>,
+}
+
+impl Default for SlateContext {
+    fn default() -> Self {
+        let mut registry = Self {
+            components: BTreeMap::new(),
+        };
+        ScrollBar::register(&mut registry);
+        registry
+    }
 }
 
 impl SlateContext {
@@ -173,8 +184,33 @@ impl SlateContext {
     }
 
     pub fn register_component<T: DeclarativeComponent>(&mut self, namespace: &str, name: &str) {
-        self.insert(namespace, name, |_| {
-            Ok(Built::Declarative(T::create_new_boxed()))
+        self.insert(namespace, name, |element| {
+            let mut result = T::create_new_boxed();
+            for node in element.content.drain(..) {
+                match node {
+                    Content::Text(token, value) if result.can_set_text() => result
+                        .set_text(value)
+                        .map_err(|e| token.error(e.to_string()))?,
+                    Content::Text(token, _) => {
+                        return Err(token.error("element does not accept text"))
+                    }
+                    Content::Child(child) if result.can_add_child() => match child.built {
+                        Built::Declarative(c) => {
+                            let token = child.token;
+                            result
+                                .add_child(c)
+                                .map_err(|e| token.error(e.to_string()))?;
+                        }
+                        Built::Plain(_) => {
+                            return Err(child.token.error("parent requires a declarative child"))
+                        }
+                    },
+                    Content::Child(child) => {
+                        return Err(child.token.error("element does not accept this child"))
+                    }
+                }
+            }
+            Ok(Built::Declarative(result))
         });
     }
 
@@ -311,9 +347,14 @@ fn expanded(token: &Token, namespace: Option<&[u8]>) -> Result<ExpandedName, Con
     if namespace.is_none() && token.spelling.contains(':') {
         return Err(token.error("undeclared namespace prefix"));
     }
-    let namespace = std::str::from_utf8(namespace.unwrap_or_default()).expect("source is UTF-8");
+    let uri = fast_xml::escape::unescape(namespace.unwrap_or_default())
+        .map_err(|e| token.error(e.to_string()))?;
+    let namespace = std::str::from_utf8(&uri).map_err(|e| token.error(e.to_string()))?;
     Ok(ExpandedName {
         namespace: namespace.into(),
         local: local.into(),
     })
 }
+
+#[cfg(test)]
+mod tests;
