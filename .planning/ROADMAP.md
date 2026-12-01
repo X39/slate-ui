@@ -59,7 +59,7 @@ Plans:
 - [x] 02-04-PLAN.md — Verify atomic replacement and the actual Windows desktop lifecycle.
 
 ### Phase 3: Bound Counter Interaction
-**Goal**: The SXML counter observes typed Rust state and invokes its command through public MVVM contracts while retaining the mounted view.
+**Goal**: As a Rust application author, I want to bind my SXML counter to typed Rust state and an increment command through public MVVM contracts, so that a click or model write updates the displayed value while the mounted view is retained.
 **Mode:** mvp
 **Depends on**: Phase 2
 **Requirements**: MVVM-01, MVVM-02, MVVM-03, MVVM-04, PERF-01
@@ -69,8 +69,14 @@ Plans:
   3. One button activation invokes the bound command exactly once, and the resulting property change updates the visible text through the same binding.
   4. A missing property, missing command, or incompatible binding produces a diagnostic that names both the member and target in the view.
   5. A repeatable check shows that idle time starts no frames and a property change updates the retained view without reparsing the document or rebuilding its root, while recording the resulting layout or draw counts.
-**Plans**: TBD
+**Plans**: 5 plans
 **UI hint**: yes
+
+- [ ] 03-01-PLAN.md — Paint an observed SXML property through the retained host and exercise the public counter model.
+- [ ] 03-02-PLAN.md — Preserve active bindings on rejection and detach retired observations across the window lifecycle.
+- [ ] 03-03-PLAN.md — Mount the bound default counter with its responsive layout, button and located diagnostics.
+- [ ] 03-04-PLAN.md — Route real desktop input and cancel stale gestures.
+- [ ] 03-05-PLAN.md — Measure idle and update work and verify the actual Windows counter.
 
 ### Phase 4: Consumer Example and Reliability
 **Goal**: A Rust developer can consume Slate UI from outside the library, run and understand the counter example, and receive documented outcomes for recoverable failures.
@@ -91,5 +97,5 @@ Plans:
 |-------|----------------|--------|-----------|
 | 1. Retained Component Host | 4/4 | Complete    | 2026-12-01 |
 | 2. Static SXML View | 4/4 | Complete    | 2026-12-01 |
-| 3. Bound Counter Interaction | 0/TBD | Not started | - |
+| 3. Bound Counter Interaction | 0/5 | Planned | - |
 | 4. Consumer Example and Reliability | 0/TBD | Not started | - |

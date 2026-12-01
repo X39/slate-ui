@@ -6,8 +6,8 @@ Bind the retained counter to a Rust view model. Exercise one-way typed propertie
 </domain>
 <decisions>
 ### Public MVVM contract
-- D-03: MVVM is core to Slate UI. The owner delegated the notification mechanism after asking for a comparison with WPF-style property-changed notifications. Use a typed Observable<T> for stored properties. The setter owns change detection and notification. Keep model mutation and commands independent of native or renderer handles. — **Reversibility:** costly — replacing this changes the types and setters used by application authors.
-- D-04: Bindings resolve SXML names when the view is built and retain the resolved property or command. The mounted binding owns a subscription whose lifetime ends on detach, replacement or close. Mutating a retained model after detach must be safe.
+- **D-03:** MVVM is core to Slate UI. The owner delegated the notification mechanism after asking for a comparison with WPF-style property-changed notifications. Use a typed Observable<T> for stored properties. The setter owns change detection and notification. Keep model mutation and commands independent of native or renderer handles. — **Reversibility:** costly — replacing this changes the types and setters used by application authors.
+- **D-04:** Bindings resolve SXML names when the view is built and retain the resolved property or command. The mounted binding owns a subscription whose lifetime ends on detach, replacement or close. Mutating a retained model after detach must be safe.
 
 ### Decided autonomously
 - Release internal borrows before invoking external callbacks. Verify safe reentrant reads and subscription teardown.
