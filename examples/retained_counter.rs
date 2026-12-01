@@ -277,7 +277,7 @@ impl Component for CounterRoot {
 fn main() {}
 
 #[cfg(feature = "skia-gl")]
-fn main() {
+fn main() -> std::process::ExitCode {
     use slate_ui::abstraction::RenderSurface;
     use slate_ui::application::AppBuilder;
     use slate_ui::renderers::SkiaRenderer;
@@ -293,7 +293,9 @@ fn main() {
         });
     if let Err(error) = result {
         eprintln!("{error}");
+        return std::process::ExitCode::FAILURE;
     }
+    std::process::ExitCode::SUCCESS
 }
 
 #[cfg(test)]

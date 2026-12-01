@@ -30,7 +30,7 @@ impl Component for BlankRoot {
     }
 }
 
-fn main() {
+fn main() -> std::process::ExitCode {
     let result = AppBuilder::new()
         .on_resumed(|app, event_loop| {
             let handle = app.create_window(event_loop)?;
@@ -42,5 +42,7 @@ fn main() {
         });
     if let Err(error) = result {
         eprintln!("Slate UI failed: {error}");
+        return std::process::ExitCode::FAILURE;
     }
+    std::process::ExitCode::SUCCESS
 }

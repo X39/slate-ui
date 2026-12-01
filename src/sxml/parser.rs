@@ -41,7 +41,7 @@ impl SlateContext {
     }
 }
 
-pub struct SlateXmlParser {
+pub(crate) struct SlateXmlParser {
     slate_context: SlateContext,
 }
 
