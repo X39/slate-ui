@@ -119,6 +119,18 @@ pub trait Renderer {
         height: Length<f32>,
         fill: Color,
     );
+    /// Optional single-line text primitive. Rectangle-only renderers can omit it.
+    /// The origin is a left edge and baseline in logical units.
+    fn draw_text(
+        &mut self,
+        _scale: ScaleScope,
+        _text: &str,
+        _x: f32,
+        _baseline: f32,
+        _color: Color,
+    ) {
+    }
+
     fn translate(&mut self, scale: ScaleScope, x: Length<f32>, y: Length<f32>);
 }
 

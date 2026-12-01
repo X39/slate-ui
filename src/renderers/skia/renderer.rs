@@ -1,5 +1,6 @@
 use crate::abstraction::{RenderSurface, Renderer};
 use crate::color::Color;
+use crate::components::{TextMetrics, LABEL_LINE_HEIGHT, LABEL_SIZE};
 use crate::data::Orientation::{Horizontal, Vertical};
 use crate::data::{Length, ScaleScope};
 use glutin::config::{Config, ConfigTemplateBuilder, GlConfig};
@@ -138,6 +139,7 @@ pub struct SkiaRenderer {
     window: Window,
     initial_size: (u32, u32),
     draw_error: Option<Errors>,
+    label_face: Option<SkiaTextMetrics>,
 }
 
 struct Drawable {
@@ -179,6 +181,47 @@ impl DrawableExtent {
     }
 }
 
+#[derive(Clone)]
+pub struct SkiaTextMetrics(sb::Typeface);
+
+impl SkiaTextMetrics {
+    pub fn system() -> Result<Self, Box<dyn Error>> {
+        thread_local! {
+            static FACE: Option<sb::Typeface> = {
+                use sb::font_style::{Slant, Weight, Width};
+                let manager = sb::FontMgr::new();
+                let style = sb::FontStyle::new(Weight::SEMI_BOLD, Width::NORMAL, Slant::Upright);
+                manager.match_family_style("Segoe UI", style)
+                    .or_else(|| manager.match_family_style("sans-serif", style))
+                    .or_else(|| manager.legacy_make_typeface(None, style))
+            };
+        }
+        FACE.with(|face| {
+            face.clone()
+                .map(Self)
+                .ok_or_else(|| "No system label font available".into())
+        })
+    }
+
+    fn font(&self, scale: ScaleScope) -> sb::Font {
+        let size: f32 = scale.to_pixels_vertical(Length::Units(LABEL_SIZE));
+        sb::Font::from_typeface(self.0.clone(), size)
+    }
+}
+
+impl TextMetrics for SkiaTextMetrics {
+    fn advance(&self, text: &str, scale: ScaleScope) -> f32 {
+        scale.to_units_horizontal(Length::Pixels(self.font(scale).measure_str(text, None).0))
+    }
+
+    fn baseline(&self, scale: ScaleScope) -> f32 {
+        let (_, metrics) = self.font(scale).metrics();
+        let ascent: f32 = scale.to_units_vertical(Length::Pixels(metrics.ascent));
+        let descent: f32 = scale.to_units_vertical(Length::Pixels(metrics.descent));
+        (LABEL_LINE_HEIGHT - descent - ascent) / 2.0
+    }
+}
+
 impl Renderer for SkiaRenderer {
     fn draw_rectangle(
         &mut self,
@@ -206,6 +249,25 @@ impl Renderer for SkiaRenderer {
             canvas.draw_rect(&rect, &paint);
         }
     }
+    fn draw_text(&mut self, scale: ScaleScope, text: &str, x: f32, baseline: f32, color: Color) {
+        let Some(face) = &self.label_face else {
+            return;
+        };
+        let font = face.font(scale);
+        let x: f32 = scale.to_pixels_horizontal(Length::Units(x));
+        let y: f32 = scale.to_pixels_vertical(Length::Units(baseline));
+        let mut paint = sb::Paint::default();
+        paint.set_anti_alias(true).set_color(sb::Color::from_argb(
+            color.alpha(),
+            color.red(),
+            color.green(),
+            color.blue(),
+        ));
+        if let Some(canvas) = self.drawing_canvas() {
+            canvas.draw_str(text, (x, y), &font, &paint);
+        }
+    }
+
     fn translate(&mut self, scale: ScaleScope, x: Length<f32>, y: Length<f32>) {
         let x = scale.to_pixels(x, Horizontal);
         let y = scale.to_pixels(y, Vertical);
@@ -229,6 +291,7 @@ impl RenderSurface for SkiaRenderer {
             window,
             initial_size: size.into(),
             draw_error: None,
+            label_face: SkiaTextMetrics::system().ok(),
         });
         renderer.resize(size.width, size.height)?;
         Ok(renderer)

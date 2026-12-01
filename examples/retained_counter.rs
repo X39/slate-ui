@@ -1,6 +1,23 @@
+#[path = "retained_counter/caption.rs"]
+mod caption;
+use caption::Caption;
+use slate_ui::components::{TextBlock, TextMetrics, LABEL_LINE_HEIGHT};
 use slate_ui::sxml::parser::SlateContext;
+use slate_ui::sxml::parser::SLATE_NAMESPACE;
 use slate_ui::{Color, Component, Length, Renderer, ScaleScope, Size};
+use std::rc::Rc;
 
+#[cfg(test)]
+#[derive(Debug)]
+struct RecordedWord {
+    text: String,
+    x: f32,
+    baseline: f32,
+    color: Color,
+    after_rectangles: usize,
+}
+
+#[cfg(test)]
 #[derive(Clone, Debug, PartialEq)]
 struct DrawOp {
     x: f32,
@@ -10,13 +27,16 @@ struct DrawOp {
     color: Color,
 }
 
+#[cfg(test)]
 #[derive(Default)]
 struct RecordingRenderer {
     operations: Vec<DrawOp>,
+    words: Vec<RecordedWord>,
     offset_x: f32,
     offset_y: f32,
 }
 
+#[cfg(test)]
 impl Renderer for RecordingRenderer {
     fn draw_rectangle(
         &mut self,
@@ -37,6 +57,18 @@ impl Renderer for RecordingRenderer {
             width,
             height,
             color: fill,
+        });
+    }
+
+    fn draw_text(&mut self, scale: ScaleScope, text: &str, x: f32, baseline: f32, color: Color) {
+        let x: f32 = scale.to_pixels_horizontal(Length::Units(x));
+        let y: f32 = scale.to_pixels_vertical(Length::Units(baseline));
+        self.words.push(RecordedWord {
+            text: text.to_owned(),
+            x: self.offset_x + x,
+            baseline: self.offset_y + y,
+            color,
+            after_rectangles: self.operations.len(),
         });
     }
 
@@ -140,11 +172,16 @@ struct Panel {
     zero_x: f32,
     zero_y: f32,
     zero: Box<dyn Component>,
+    caption: Box<dyn Component>,
 }
 
 impl Component for Panel {
     fn measure(&self, available: Size<f32>, scale: ScaleScope) -> Size<f32> {
         let (width, height) = logical_size(available, scale);
+        self.caption.measure(
+            Size::new_units((width - 16.0).max(0.0), LABEL_LINE_HEIGHT),
+            scale,
+        );
         self.zero.measure(
             Size::new_units((width - 8.0).max(0.0), (height - 8.0).max(0.0)),
             scale,
@@ -162,6 +199,9 @@ impl Component for Panel {
         let (zero_width, zero_height) = logical_size(zero_size, scale);
         self.zero_x = 4.0 + (inner_width - zero_width) / 2.0;
         self.zero_y = 4.0 + (inner_height - zero_height) / 2.0;
+        let space = (self.zero_y - 8.0 - 16.0).max(0.0);
+        self.caption
+            .arrange(Size::new_units((self.width - 16.0).max(0.0), space), scale);
         given
     }
 
@@ -175,6 +215,9 @@ impl Component for Panel {
             self.height,
             Color::LIGHT_GRAY,
         );
+        renderer.translate(scale, Length::Units(8.0), Length::Units(16.0));
+        self.caption.render(renderer, scale);
+        renderer.translate(scale, Length::Units(-8.0), Length::Units(-16.0));
         renderer.translate(
             scale,
             Length::Units(self.zero_x),
@@ -232,7 +275,7 @@ const COUNTER_DOCUMENT: &str = include_str!("counter.sxml");
 const APP_NAMESPACE: &str = "urn:slate-ui:counter";
 
 impl CounterRoot {
-    fn new(zero: Box<dyn Component>) -> Self {
+    fn new(caption: Box<dyn Component>, zero: Box<dyn Component>) -> Self {
         Self {
             width: 0.0,
             height: 0.0,
@@ -243,6 +286,7 @@ impl CounterRoot {
                 height: 0.0,
                 zero_x: 0.0,
                 zero_y: 0.0,
+                caption,
                 zero,
             },
         }
@@ -250,8 +294,24 @@ impl CounterRoot {
 }
 
 fn register_view(context: &mut SlateContext) {
+    context.register_factory(APP_NAMESPACE, "Caption", |element| {
+        let mut words = Vec::new();
+        for child in element.take_children()? {
+            if child.name.namespace != SLATE_NAMESPACE || child.name.local != "TextBlock" {
+                return Err(child.token.error("expected a TextBlock caption child"));
+            }
+            words.push(child.into_component());
+        }
+        Ok(Box::new(Caption::new(words)))
+    });
     context.register_factory(APP_NAMESPACE, "CounterView", |element| {
         let mut children = element.take_children()?.into_iter();
+        let caption = children
+            .next()
+            .ok_or_else(|| element.token.error("expected a Caption child"))?;
+        if caption.name.namespace != APP_NAMESPACE || caption.name.local != "Caption" {
+            return Err(caption.token.error("expected a Caption child"));
+        }
         let zero = children
             .next()
             .ok_or_else(|| element.token.error("expected a Zero child"))?;
@@ -261,12 +321,16 @@ fn register_view(context: &mut SlateContext) {
         if let Some(extra) = children.next() {
             return Err(extra.token.error("unexpected child after Zero"));
         }
-        Ok(Box::new(CounterRoot::new(zero.into_component())))
+        Ok(Box::new(CounterRoot::new(
+            caption.into_component(),
+            zero.into_component(),
+        )))
     });
 }
 
-fn counter_context() -> SlateContext {
+fn counter_context(metrics: Rc<dyn TextMetrics>) -> SlateContext {
     let mut context = SlateContext::new();
+    TextBlock::register(&mut context, metrics);
     register_view(&mut context);
     context.register_factory(APP_NAMESPACE, "Zero", |_| Ok(Box::new(Zero::default())));
     context
@@ -331,7 +395,8 @@ fn main() -> std::process::ExitCode {
 
     let result = AppBuilder::new()
         .on_resumed(|app, event_loop| {
-            let root = counter_context().load("counter.sxml", COUNTER_DOCUMENT)?;
+            let root = counter_context(Rc::new(slate_ui::renderers::SkiaTextMetrics::system()?))
+                .load("counter.sxml", COUNTER_DOCUMENT)?;
             let handle = app.create_window(event_loop)?;
             app.mount(handle, root)?;
             Ok(())
@@ -349,6 +414,34 @@ fn main() -> std::process::ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct FixedMetrics;
+    impl TextMetrics for FixedMetrics {
+        fn advance(&self, text: &str, _: ScaleScope) -> f32 {
+            text.chars().count() as f32 * 7.0
+        }
+        fn baseline(&self, _: ScaleScope) -> f32 {
+            12.0
+        }
+    }
+
+    fn record_document(xml: &str, width: f32, height: f32, density: f32) -> RecordingRenderer {
+        let mut root = counter_context(Rc::new(FixedMetrics))
+            .load("counter.sxml", xml)
+            .unwrap();
+        let scale = ScaleScope::new(
+            (width * density) as usize,
+            (height * density) as usize,
+            density,
+            density,
+        );
+        let bounds = Size::new_units(width, height);
+        root.measure(bounds, scale);
+        root.arrange(bounds, scale);
+        let mut recorder = RecordingRenderer::default();
+        root.render(&mut recorder, scale);
+        recorder
+    }
 
     fn op(x: f32, y: f32, width: f32, height: f32, color: Color) -> DrawOp {
         DrawOp {
@@ -371,9 +464,25 @@ mod tests {
     }
 
     #[test]
+    fn embedded_text_literal_controls_caption_ink() {
+        for word in ["Counter", "Changed"] {
+            let frame = record_document(
+                &COUNTER_DOCUMENT.replace("Text=\"Counter\"", &format!("Text=\"{word}\"")),
+                480.,
+                320.,
+                1.,
+            );
+            assert_eq!(frame.words[0].text, word);
+            assert_eq!(frame.words[0].color, Color::from_rgb(0x26, 0x3b, 0x50));
+            assert_eq!(frame.words[0].baseline, 108.);
+            assert_eq!(frame.words[0].after_rectangles, 2);
+        }
+    }
+
+    #[test]
     fn embedded_document_supplies_the_four_zero_strokes() {
         let scale = ScaleScope::new(480, 320, 1.0, 1.0);
-        let mut root = counter_context()
+        let mut root = counter_context(Rc::new(FixedMetrics))
             .load("counter.sxml", COUNTER_DOCUMENT)
             .unwrap();
         root.arrange(Size::new_units(480.0, 320.0), scale);
@@ -391,6 +500,7 @@ mod tests {
         );
         let mut missing = SlateContext::new();
         register_view(&mut missing);
+        TextBlock::register(&mut missing, Rc::new(FixedMetrics));
         let error = missing
             .load("counter.sxml", COUNTER_DOCUMENT)
             .err()
@@ -404,7 +514,7 @@ mod tests {
         let viewport = Size::new_pixels(640.0, 960.0);
         let zero = Zero::default();
         let measured = zero.measured.clone();
-        let mut root = CounterRoot::new(Box::new(zero));
+        let mut root = CounterRoot::new(Box::new(Caption::new(vec![])), Box::new(zero));
         assert_eq!(root.measure(viewport, scale), viewport);
         assert_eq!(measured.get(), Some(Size::new_units(264.0, 152.0)));
         assert_eq!(root.arrange(viewport, scale), viewport);
@@ -428,7 +538,7 @@ mod tests {
     #[test]
     fn fractional_scale_preserves_the_full_drawable_extent() {
         let scale = ScaleScope::new(601, 479, 1.75, 1.75);
-        let mut root = CounterRoot::new(Box::new(Zero::default()));
+        let mut root = CounterRoot::new(Box::new(Caption::new(vec![])), Box::new(Zero::default()));
         let viewport = Size::new_pixels(601.0, 479.0);
         root.measure(viewport, scale);
         root.arrange(viewport, scale);
@@ -442,7 +552,7 @@ mod tests {
 
     #[test]
     fn recording_renderer_landscape_path() {
-        let mut root = CounterRoot::new(Box::new(Zero::default()));
+        let mut root = CounterRoot::new(Box::new(Caption::new(vec![])), Box::new(Zero::default()));
         let accent = Color::from_rgb(0x26, 0x3b, 0x50);
         assert_eq!(
             draw_frame(&mut root, 480.0, 320.0),
@@ -464,7 +574,7 @@ mod tests {
     #[test]
     fn recording_renderer_contract_matrix() {
         let accent = Color::from_rgb(0x26, 0x3b, 0x50);
-        let mut root = CounterRoot::new(Box::new(Zero::default()));
+        let mut root = CounterRoot::new(Box::new(Caption::new(vec![])), Box::new(Zero::default()));
         let portrait = draw_frame(&mut root, 320.0, 480.0);
         assert_eq!(
             portrait,
