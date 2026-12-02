@@ -174,6 +174,14 @@ mod headless {
         Text(RecordedText),
     }
 
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub struct LogicalRect {
+        pub x: f32,
+        pub y: f32,
+        pub width: f32,
+        pub height: f32,
+    }
+
     #[derive(Clone, Debug, Default, PartialEq)]
     pub struct RecordedFrame {
         records: Vec<DrawRecord>,
@@ -197,12 +205,41 @@ mod headless {
                 DrawRecord::Text(_) => None,
             })
         }
+
+        pub fn named_bounds(&self, name: &str) -> Result<LogicalRect, HeadlessError> {
+            Err(HeadlessError::interaction(format!(
+                "named control '{name}' was not found; available names: []"
+            )))
+        }
+
+        pub fn assert_text(&self, expected: &str) -> Result<(), HeadlessError> {
+            if self.texts().any(|text| text.text == expected) {
+                Ok(())
+            } else {
+                Err(HeadlessError::interaction(format!(
+                    "expected rendered text '{expected}'; {}",
+                    self.summary()
+                )))
+            }
+        }
+
+        pub fn summary(&self) -> String {
+            let texts = self
+                .texts()
+                .map(|text| text.text.as_str())
+                .collect::<Vec<_>>();
+            format!(
+                "frame(records={}, texts={texts:?}, names=[])",
+                self.records.len()
+            )
+        }
     }
 
     #[derive(Debug)]
     pub enum HeadlessError {
         Sxml(SxmlError),
         InvalidViewport { reason: String },
+        Interaction { message: String },
     }
 
     impl Display for HeadlessError {
@@ -212,6 +249,7 @@ mod headless {
                 Self::InvalidViewport { reason } => {
                     write!(formatter, "invalid headless viewport: {reason}")
                 }
+                Self::Interaction { message } => formatter.write_str(message),
             }
         }
     }
@@ -220,7 +258,7 @@ mod headless {
         fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
             match self {
                 Self::Sxml(error) => Some(error),
-                Self::InvalidViewport { .. } => None,
+                Self::InvalidViewport { .. } | Self::Interaction { .. } => None,
             }
         }
     }
@@ -229,20 +267,26 @@ mod headless {
         pub fn sxml_error(&self) -> Option<&SxmlError> {
             match self {
                 Self::Sxml(error) => Some(error),
-                Self::InvalidViewport { .. } => None,
+                Self::InvalidViewport { .. } | Self::Interaction { .. } => None,
             }
+        }
+
+        fn interaction(message: String) -> Self {
+            Self::Interaction { message }
         }
     }
 
+    /// Renderer that records logical draw primitives without a graphics backend.
     #[derive(Default)]
-    struct RecordingRenderer {
+    pub struct RecordingRenderer {
         records: Vec<DrawRecord>,
         offset_x: f32,
         offset_y: f32,
     }
 
     impl RecordingRenderer {
-        fn finish(self) -> RecordedFrame {
+        /// Completes this recording and returns its ordered, inspectable frame.
+        pub fn finish(self) -> RecordedFrame {
             RecordedFrame {
                 records: self.records,
             }
@@ -362,6 +406,28 @@ mod headless {
 
         pub fn frame_count(&self) -> usize {
             self.frame_count
+        }
+
+        pub fn click(&mut self, name: &str) -> Result<(), HeadlessError> {
+            let frame = self.latest_frame.as_ref().ok_or_else(|| {
+                HeadlessError::interaction(
+                    "named click requires a recorded frame; call advance first".into(),
+                )
+            })?;
+            frame.named_bounds(name)?;
+            Ok(())
+        }
+
+        pub fn replace_bound(
+            &mut self,
+            registry: &SlateContext,
+            source_name: &str,
+            document: &str,
+            model: &dyn ViewModel,
+        ) -> Result<(), SxmlError> {
+            registry
+                .load_bound(source_name, document, model)
+                .map(|_| ())
         }
     }
 

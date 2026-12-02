@@ -14,7 +14,8 @@ mod view_host;
 
 #[cfg(feature = "headless-test")]
 pub use view_host::{
-    DrawRecord, HeadlessError, HeadlessFixture, RecordedFrame, RecordedRectangle, RecordedText,
+    DrawRecord, HeadlessError, HeadlessFixture, LogicalRect, RecordedFrame, RecordedRectangle,
+    RecordedText, RecordingRenderer,
 };
 
 #[cfg(feature = "skia-gl")]

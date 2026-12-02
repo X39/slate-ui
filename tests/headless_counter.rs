@@ -57,4 +57,70 @@ fn headless_counter_mounts_advances_and_routes_logical_pointer_input() {
         .texts()
         .any(|text| text.text == "1"));
     assert_eq!(fixture.advance().unwrap(), 0);
+
+    let named_click = fixture.click("increment");
+    assert!(
+        named_click.is_ok(),
+        "named increment click failed: {:?}",
+        named_click.err()
+    );
+    assert_eq!(model.value.get(), 2);
+    assert_eq!(fixture.advance().unwrap(), 1);
+    assert_eq!(fixture.advance().unwrap(), 0);
+
+    let frame = fixture.latest_frame().unwrap();
+    frame.assert_text("2").unwrap();
+    let bounds = frame.named_bounds("increment").unwrap();
+    assert_eq!(
+        (bounds.x, bounds.y, bounds.width, bounds.height),
+        (168.0, 180.0, 144.0, 44.0)
+    );
+    assert!(bounds.x.is_finite() && bounds.y.is_finite());
+    assert!(bounds.width > 0.0 && bounds.height > 0.0);
+    assert!(bounds.x >= 0.0 && bounds.y >= 0.0);
+    assert!(bounds.x + bounds.width <= 480.0);
+    assert!(bounds.y + bounds.height <= 320.0);
+    let value = frame.texts().find(|text| text.text == "2").unwrap();
+    assert!(bounds.y > value.baseline);
+
+    let point = (
+        bounds.x + bounds.width / 2.0,
+        bounds.y + bounds.height / 2.0,
+    );
+    fixture.pointer(PointerEvent::PrimaryDown(point.0, point.1));
+    fixture.pointer(PointerEvent::Cancel);
+    fixture.pointer(PointerEvent::PrimaryUp(point.0, point.1));
+    assert_eq!(model.value.get(), 2);
+    assert_eq!(fixture.advance().unwrap(), 1);
+    assert_eq!(fixture.advance().unwrap(), 0);
+
+    model.value.set(40);
+    assert_eq!(fixture.advance().unwrap(), 1);
+    fixture.latest_frame().unwrap().assert_text("40").unwrap();
+    assert_eq!(fixture.advance().unwrap(), 0);
+
+    fixture.pointer(PointerEvent::PrimaryDown(point.0, point.1));
+    let invalid_document = COUNTER_DOCUMENT.replace("{Binding value}", "{Binding missing}");
+    let error = fixture
+        .replace_bound(
+            &registry,
+            "rejected_counter.sxml",
+            &invalid_document,
+            &model,
+        )
+        .unwrap_err();
+    assert_eq!(error.source_name, "rejected_counter.sxml");
+    assert_eq!(error.line, 7);
+    assert_eq!(error.construct, "Text=\"{Binding missing}\"");
+    assert!(error.reason.contains("unknown property 'missing'"));
+    fixture.pointer(PointerEvent::PrimaryUp(point.0, point.1));
+    assert_eq!(model.value.get(), 40);
+    assert_eq!(fixture.advance().unwrap(), 1);
+    fixture.latest_frame().unwrap().assert_text("40").unwrap();
+
+    fixture.click("increment").unwrap();
+    assert_eq!(model.value.get(), 41);
+    assert_eq!(fixture.advance().unwrap(), 1);
+    fixture.latest_frame().unwrap().assert_text("41").unwrap();
+    assert_eq!(fixture.advance().unwrap(), 0);
 }
