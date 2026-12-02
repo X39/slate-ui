@@ -1,11 +1,13 @@
-use slate_ui::{Command, Observable, ViewModel};
+#[cfg(feature = "derive")]
+use slate_ui::ViewModel;
+use slate_ui::{Command, Observable};
 use std::rc::Rc;
 
-#[derive(ViewModel)]
+#[cfg_attr(feature = "derive", derive(ViewModel))]
 pub struct CounterModel {
-    #[view_model(property)]
+    #[cfg_attr(feature = "derive", view_model(property))]
     pub value: Observable<i32>,
-    #[view_model(command)]
+    #[cfg_attr(feature = "derive", view_model(command))]
     pub increment: Rc<dyn Command>,
 }
 

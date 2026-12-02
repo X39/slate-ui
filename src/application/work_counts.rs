@@ -14,6 +14,18 @@ mod view {
 }
 use view::logical_size;
 
+// Exercise the real retained view with the runtime's default feature set too.
+#[cfg(not(feature = "derive"))]
+impl crate::ViewModel for model::CounterModel {
+    fn resolve(&self, name: &str) -> Option<crate::Member> {
+        match name {
+            "value" => Some(crate::Member::Property(Rc::new(self.value.clone()))),
+            "increment" => Some(crate::Member::Command(self.increment.clone())),
+            _ => None,
+        }
+    }
+}
+
 struct Metrics;
 impl TextMetrics for Metrics {
     fn advance(&self, text: &str, _: ScaleScope) -> f32 {

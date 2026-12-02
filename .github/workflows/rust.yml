@@ -14,6 +14,8 @@ jobs:
     - uses: actions/checkout@v4
     - name: Run all target tests
       run: cargo test --locked --all-targets --features derive,headless-test --verbose
+    - name: Test the default runtime without derive
+      run: cargo test --locked --lib
     - name: Test public headless fixture without graphics
       run: cargo test --locked --no-default-features --features derive,headless-test --example retained_counter --test headless_counter --verbose
     - name: Test handwritten lookup without graphics or derive
