@@ -1,13 +1,13 @@
 use super::model::Counter;
 use std::cell::Cell;
 
-/// Stands in for an external API that owns the counter. This trait belongs to the example.
+/// The counter service as seen by this application.
 pub trait CounterStore {
     fn load(&self) -> Counter;
     fn save(&self, counter: Counter);
 }
 
-/// Keeps the sample self-contained by simulating that API in memory.
+/// A local stand-in for the external service. Closing the app discards its counter.
 #[derive(Default)]
 pub struct MemoryStore(Cell<Counter>);
 

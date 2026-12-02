@@ -34,15 +34,42 @@ The default XML namespace selects Slate’s built-in controls. `StackPanel` arra
 
 These Rust filenames organize the example. Cargo uses `main.rs` as its entry point, Rust module declarations locate the other files, and `include_str!` names the view explicitly. Slate has no filename-pairing convention or required Rust code-behind.
 
-### Follow one click
+### How does SXML find the Rust code?
 
-The button invokes the view model's `increment` command. In this example the counter belongs to an external service, simulated in memory. The command loads the model, increments it, and saves it back to that service. Then `displayed.set(counter.value)` notifies the text binding. The view reads the new value and the counter appears on screen.
+When Slate loads the view, it asks `CounterViewModel::resolve` for each name used in braces.
 
-For a counter that belongs only to the view model, the command body can be just `displayed.set(displayed.get().saturating_add(1));`. That works with the same SXML and needs only the observable. Here `displayed` is a clone of the observable handle, so it updates the same property exposed as `value`.
+| In the view | What Slate gets from the view model |
+| --- | --- |
+| `{Binding value}` | An observable integer. The text block reads it on first display and again when it changes. |
+| `{Callback increment}` | A command. The button invokes it when clicked. |
 
-The handwritten `ViewModel::resolve` maps the two SXML names to Rust members. A future procedural derive macro should generate this lookup from the fields an author exposes. The command's behavior stays in ordinary Rust.
+The two match arms in [view_model.rs](examples/counter/view_model.rs) make that lookup explicit. A future derive macro should be able to generate them.
 
-Constructor injection also makes the view model easy to test. The [example tests](examples/counter/tests.rs) supply a store seeded at 41, invoke the command, and check that the store contains 42 and the observer received one notification. A second test mounts the real SXML in memory and checks the text before and after a logical click. Run these checks without a desktop or graphics backend using
+### What happens when I click Increment?
+
+1. **Load the model.** The command calls `store.load()` to get the current `Counter`.
+2. **Change the model.** `counter.increment()` applies the Rust rule. `store.save(counter)` sends the new value back to the service.
+3. **Update the screen.** `displayed.set(counter.value)` changes the observable. The bound text block now displays the new number.
+
+### Do I need a store?
+
+Only this example's service integration needs one. Imagine an API that already owns the counter. `CounterStore` describes the two operations the app uses, and `MemoryStore` lets you run it locally.
+
+If the view model owns the count, it can start at zero and define the command in three steps.
+
+```rust
+let value = Observable::new(0_i32);
+let displayed = value.clone();
+let increment = Command::new(move || {
+    displayed.set(displayed.get().saturating_add(1));
+});
+```
+
+Cloning an `Observable` gives the command a handle to the same value the text block observes. Both versions use the SXML shown above.
+
+### Try it in a Rust test
+
+The [view-model test](examples/counter/tests.rs) supplies a store starting at 41 and invokes the command directly. It checks that the service holds 42 and the observable sent one notification. The SXML test also checks the text before and after a logical click. Run both headlessly with
 
 ```powershell
 cargo test --locked --no-default-features --example counter

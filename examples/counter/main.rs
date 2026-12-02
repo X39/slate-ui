@@ -7,7 +7,10 @@ use view_model::CounterViewModel;
 
 #[cfg(feature = "skia-gl")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let view_model = CounterViewModel::new(MemoryStore::default());
+    // Choose the service here so tests can supply their own.
+    let store = MemoryStore::default();
+    let view_model = CounterViewModel::new(store);
+
     slate_ui::application::run_view("counter.sxml", include_str!("counter.sxml"), view_model)
 }
 

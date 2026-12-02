@@ -9,22 +9,27 @@ pub struct CounterViewModel {
 
 impl CounterViewModel {
     pub fn new(store: impl CounterStore + 'static) -> Self {
+        // The text binding reads this property when the window opens.
         let value = Observable::new(store.load().value);
+
+        // Both handles refer to the same observable. The command owns this one.
         let displayed = value.clone();
         let increment = Command::new(move || {
+            // Update the model through the sample's simulated external API.
             let mut counter = store.load();
             counter.increment();
             store.save(counter);
-            // Saving updates the service. Setting the observable updates the bound view.
-            // A view-model-only counter could just call displayed.set(displayed.get().saturating_add(1)).
+
+            // Notify the text block bound to "value".
             displayed.set(counter.value);
         });
+
         Self { value, increment }
     }
 }
 
 impl ViewModel for CounterViewModel {
-    // This maps SXML names to the members we expose. A future derive macro should generate it.
+    // Slate calls this for each name used in a binding or callback.
     fn resolve(&self, name: &str) -> Option<Member> {
         match name {
             "value" => Some(Member::Property(Rc::new(self.value.clone()))),
