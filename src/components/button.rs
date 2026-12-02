@@ -11,6 +11,9 @@ pub struct Button {
     height: f32,
     label_x: f32,
     baseline: f32,
+    label_visible: bool,
+    pressed_inset: f32,
+    pressed_stroke: f32,
     armed: bool,
     pressed: bool,
 }
@@ -40,6 +43,9 @@ impl Button {
                 height: 0.,
                 label_x: 0.,
                 baseline: 0.,
+                label_visible: false,
+                pressed_inset: 0.,
+                pressed_stroke: 0.,
                 armed: false,
                 pressed: false,
             }))
@@ -60,8 +66,13 @@ impl Component for Button {
         let height_px: f32 = scale.to_pixels_vertical(given.height);
         self.width = scale.to_units_horizontal(Length::Pixels(width_px));
         self.height = scale.to_units_vertical(Length::Pixels(height_px));
-        self.label_x = (self.width - self.metrics.advance(&self.label, scale)) / 2.;
+        let label_width = self.metrics.advance(&self.label, scale);
+        self.label_visible = label_width <= self.width && LABEL_LINE_HEIGHT <= self.height;
+        self.label_x = ((self.width - label_width) / 2.).max(0.);
         self.baseline = (self.height - LABEL_LINE_HEIGHT) / 2. + self.metrics.baseline(scale);
+        self.pressed_stroke = 1_f32.min(self.width.min(self.height).max(0.));
+        self.pressed_inset =
+            4_f32.min(((self.width.min(self.height) - self.pressed_stroke) / 2.).max(0.));
         if self.width <= 0. || self.height <= 0. {
             self.pointer(PointerEvent::Cancel);
         }
@@ -113,17 +124,140 @@ impl Component for Button {
             Color::from_rgb(0x26, 0x3b, 0x50),
         );
         if self.pressed {
-            fill(4., 4., self.width - 8., 1., Color::WHITE);
-            fill(4., self.height - 5., self.width - 8., 1., Color::WHITE);
-            fill(4., 5., 1., self.height - 10., Color::WHITE);
-            fill(self.width - 5., 5., 1., self.height - 10., Color::WHITE);
+            let inset = self.pressed_inset;
+            let stroke = self.pressed_stroke;
+            let horizontal_width = self.width - inset * 2.;
+            if horizontal_width > 0. && stroke > 0. {
+                fill(inset, inset, horizontal_width, stroke, Color::WHITE);
+                fill(
+                    inset,
+                    self.height - inset - stroke,
+                    horizontal_width,
+                    stroke,
+                    Color::WHITE,
+                );
+            }
+            let vertical_height = self.height - (inset + stroke) * 2.;
+            if vertical_height > 0. && stroke > 0. {
+                fill(inset, inset + stroke, stroke, vertical_height, Color::WHITE);
+                fill(
+                    self.width - inset - stroke,
+                    inset + stroke,
+                    stroke,
+                    vertical_height,
+                    Color::WHITE,
+                );
+            }
         }
-        renderer.draw_text(
-            scale,
-            &self.label,
-            self.label_x,
-            self.baseline,
-            Color::WHITE,
-        );
+        if self.label_visible {
+            renderer.draw_text(
+                scale,
+                &self.label,
+                self.label_x,
+                self.baseline,
+                Color::WHITE,
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Metrics;
+
+    impl TextMetrics for Metrics {
+        fn advance(&self, _: &str, _: ScaleScope) -> f32 {
+            24.
+        }
+
+        fn baseline(&self, _: ScaleScope) -> f32 {
+            12.
+        }
+    }
+
+    #[derive(Debug)]
+    struct Rectangle {
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+    }
+
+    #[derive(Default)]
+    struct RecordingRenderer {
+        rectangles: Vec<Rectangle>,
+        texts: Vec<String>,
+    }
+
+    impl Renderer for RecordingRenderer {
+        fn draw_rectangle(
+            &mut self,
+            scale: ScaleScope,
+            x: Length<f32>,
+            y: Length<f32>,
+            width: Length<f32>,
+            height: Length<f32>,
+            _: Color,
+        ) {
+            self.rectangles.push(Rectangle {
+                x: scale.to_pixels_horizontal(x),
+                y: scale.to_pixels_vertical(y),
+                width: scale.to_pixels_horizontal(width),
+                height: scale.to_pixels_vertical(height),
+            });
+        }
+
+        fn draw_text(&mut self, _: ScaleScope, text: &str, _: f32, _: f32, _: Color) {
+            self.texts.push(text.to_owned());
+        }
+
+        fn translate(&mut self, _: ScaleScope, _: Length<f32>, _: Length<f32>) {}
+    }
+
+    #[test]
+    fn constrained_pressed_button_draws_only_inside_its_arranged_bounds() {
+        let scale = ScaleScope::new(32, 32, 1., 1.);
+        for (width, height) in [(1., 1.), (5., 5.), (9., 3.), (3., 9.), (9., 9.)] {
+            let mut button = Button {
+                label: "Increment".into(),
+                command: Command::new(|| {}),
+                metrics: Rc::new(Metrics),
+                width: 0.,
+                height: 0.,
+                label_x: 0.,
+                baseline: 0.,
+                label_visible: false,
+                pressed_inset: 0.,
+                pressed_stroke: 0.,
+                armed: false,
+                pressed: false,
+            };
+            button.arrange(Size::new_units(width, height), scale);
+            assert!(button.pointer(PointerEvent::PrimaryDown(width / 2., height / 2.)));
+
+            let mut renderer = RecordingRenderer::default();
+            button.render(&mut renderer, scale);
+
+            assert!(renderer.texts.is_empty());
+            assert!(!renderer.rectangles.is_empty());
+            for rectangle in renderer.rectangles {
+                assert!(rectangle.x >= 0., "{:?}", rectangle);
+                assert!(rectangle.y >= 0., "{:?}", rectangle);
+                assert!(rectangle.width > 0., "{:?}", rectangle);
+                assert!(rectangle.height > 0., "{:?}", rectangle);
+                assert!(
+                    rectangle.x + rectangle.width <= width,
+                    "{:?}",
+                    rectangle
+                );
+                assert!(
+                    rectangle.y + rectangle.height <= height,
+                    "{:?}",
+                    rectangle
+                );
+            }
+        }
     }
 }
