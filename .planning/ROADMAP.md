@@ -88,8 +88,12 @@ Plans:
   2. A developer can follow the repository instructions from the existing checkout, run the counter, and trace the SXML declaration, public trait implementation, command, and changing Rust value.
   3. Regression checks cover invalid documents, binding failures, unavailable surfaces, and stale window state on the supported example path, with recoverable cases returning documented outcomes without unwinding.
   4. Any remaining reachable panic assumption on the supported path is recorded with its boundary and reason so a consumer can distinguish it from a recoverable failure.
-**Plans**: TBD
+**Plans**: 1 plan
 **UI hint**: yes
+
+Plans:
+**Wave 1**
+- [ ] 04-01-PLAN.md — Document and reverify the existing consumer counter and its supported reliability contract.
 
 ## Progress
 
@@ -98,4 +102,4 @@ Plans:
 | 1. Retained Component Host | 4/4 | Complete    | 2026-12-01 |
 | 2. Static SXML View | 4/4 | Complete    | 2026-12-01 |
 | 3. Bound Counter Interaction | 5/5 | Complete    | 2026-12-02 |
-| 4. Consumer Example and Reliability | 0/TBD | Not started | - |
+| 4. Consumer Example and Reliability | 0/1 | Not started | - |
