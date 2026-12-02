@@ -18,10 +18,13 @@ The sample's `TextBlock`, `Button`, `{Binding my_property}` and `{Callback on_bu
 
 ### Active in v0.2
 
-- [ ] Verify retained UI behavior through the reusable headless test framework.
 - [ ] Generate view-model member lookup through a Rust derive.
 - [ ] Compile SXML into Rust construction code and preserve equivalent behavior when loading the same markup at runtime.
 - [ ] Replace the visual structure of a supported control through an SXML template while preserving its behavior.
+
+### Validated in v0.2
+
+- [x] A Rust consumer can mount and drive the real retained SXML counter with graphics disabled, inspect recorded frames, and verify recovery from a rejected replacement. See [Phase 5 verification](phases/05-headless-ui-test-framework/05-VERIFICATION.md).
 
 ### Validated baseline
 
@@ -70,6 +73,8 @@ The [requirements](milestones/v0.1-REQUIREMENTS.md) define the evidence for each
 | Start with one-way observable properties and a command. | Together they cover both directions of interaction in the sample. Two-way editing can be evaluated with an editable control. | Planning assumption |
 | Plan an optional procedural derive macro to generate view-model member lookup. | The counter repeats each exposed field name and member kind in a handwritten resolve method. | Future authoring improvement |
 | Resolve the exact binding syntax, child storage and notification mechanism as the example takes shape. | The sketches and commented samples show several possible APIs. | Open |
+| Share retained view behavior between the native window and the opt-in headless fixture. | Phase 5 verifies input and model updates through the real counter with graphics disabled. | Confirmed |
+| Advance at most one frame per explicit headless test step. | Tests can inspect each frame and verify that idle advances produce zero frames. | Confirmed |
 
 ## Current Milestone: v0.2 Headless testing, code generation, and SXML styling
 
@@ -85,4 +90,4 @@ The [requirements](milestones/v0.1-REQUIREMENTS.md) define the evidence for each
 
 At each phase boundary, move verified capabilities into the baseline, link the evidence, and update any decision that changed. At milestone review, use experience implementing and consuming the example to choose the next controls and MVVM features.
 
-*Updated 2026-12-02 for the start of v0.2.*
+*Updated 2026-12-02 after Phase 5.*

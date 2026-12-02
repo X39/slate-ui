@@ -8,9 +8,9 @@
 
 ### Headless test framework
 
-- [ ] **TEST-01**: A consumer can mount a real SXML view and Rust view model in an ordinary Cargo test without opening a native window.
-- [ ] **TEST-02**: A test can send logical pointer input through the production handlers, advance pending work explicitly, and inspect rendered text, geometry, and frame counts.
-- [ ] **TEST-03**: Counter tests verify that a click increments once, a cancelled gesture does nothing, a model write updates the view, idle work produces no extra frames, and an invalid replacement leaves the current view usable.
+- [x] **TEST-01**: A consumer can mount a real SXML view and Rust view model in an ordinary Cargo test without opening a native window.
+- [x] **TEST-02**: A test can send logical pointer input through the production handlers, advance pending work explicitly, and inspect rendered text, geometry, and frame counts.
+- [x] **TEST-03**: Counter tests verify that a click increments once, a cancelled gesture does nothing, a model write updates the view, idle work produces no extra frames, and an invalid replacement leaves the current view usable.
 
 ### Code generation
 
@@ -33,9 +33,9 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| TEST-01 | Phase 5 | Pending |
-| TEST-02 | Phase 5 | Pending |
-| TEST-03 | Phase 5 | Pending |
+| TEST-01 | Phase 5 | Complete |
+| TEST-02 | Phase 5 | Complete |
+| TEST-03 | Phase 5 | Complete |
 | MVVM-05 | Phase 6 | Pending |
 | SXML-04 | Phase 7 | Pending |
 | SXML-05 | Phase 7 | Pending |

@@ -8,7 +8,7 @@ Establish the headless counter as a repeatable baseline, then generate the model
 
 ## Phases
 
-- [ ] **Phase 5: Headless UI Test Framework** - Drive and inspect a retained view through ordinary Rust tests.
+- [x] **Phase 5: Headless UI Test Framework** - Drive and inspect a retained view through ordinary Rust tests. (completed 2026-12-02)
 - [ ] **Phase 6: View-Model Derive** - Generate member lookup for the counter's observable property and command.
 - [ ] **Phase 7: Compiled and Runtime SXML** - Compile SXML into Rust while keeping runtime loading available for the same document.
 - [ ] **Phase 8: SXML Control Templates** - Style the counter's button in SXML and verify equivalent behavior in both paths.
@@ -30,7 +30,7 @@ Establish the headless counter as a repeatable baseline, then generate the model
 
 **Plans**
 
-- [ ] [05-01-PLAN.md](phases/05-headless-ui-test-framework/05-01-PLAN.md) — Shared retained view host and consumer headless counter tests.
+- [x] [05-01-PLAN.md](phases/05-headless-ui-test-framework/05-01-PLAN.md) — Shared retained view host and consumer headless counter tests.
 
 ### Phase 6: View-Model Derive
 
@@ -78,7 +78,7 @@ Establish the headless counter as a repeatable baseline, then generate the model
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 5. Headless UI Test Framework | 0/1 | Planned | — |
+| 5. Headless UI Test Framework | 1/1 | Complete    | 2026-12-02 |
 | 6. View-Model Derive | 0/TBD | Not started | — |
 | 7. Compiled and Runtime SXML | 0/TBD | Not started | — |
 | 8. SXML Control Templates | 0/TBD | Not started | — |

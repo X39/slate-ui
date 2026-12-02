@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v0.2
 milestone_name: Headless testing, code generation, and SXML styling
-current_phase: 5
-current_phase_name: Headless UI Test Framework
+current_phase: 6
+current_phase_name: View-Model Derive
 status: planning
-stopped_at: Phase 5 context gathered
-last_updated: "2026-12-02T15:08:52.521Z"
+stopped_at: Phase 5 complete, ready to plan Phase 6
+last_updated: "2026-12-02T15:41:23.577Z"
 last_activity: 2026-12-02
-last_activity_desc: Phase 5 planning complete
-state_head: 5e7b5878a821fa62db9c5ebeb3b7548fa42633db
+last_activity_desc: Phase 5 complete, transitioned to Phase 6
+state_head: 8c87957667c43b6856a28392085950837eff2021
 progress:
   total_phases: 4
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 1
-  completed_plans: 0
-  percent: 0
+  completed_plans: 1
+  percent: 25
 ---
 
 # Project State
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-02)
 
 **Core value:** A Rust developer can describe a view in SXML, bind it to testable Rust state, and understand what went wrong when the view cannot be built or updated.
-**Current focus:** Phase 5 — Headless UI Test Framework.
+**Current focus:** Phase 6 — View-Model Derive.
 
 ## Current Position
 
-Phase: 5 (Headless UI Test Framework) — READY TO EXECUTE
-Plan: —
-Status: Ready to discuss Phase 5
-Last activity: 2026-12-02 — Phase 5 planning complete
+Phase: 6 — View-Model Derive
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-02 — Phase 5 complete, transitioned to Phase 6
 
 
 ## Performance Metrics
@@ -46,6 +46,7 @@ Last activity: 2026-12-02 — Phase 5 planning complete
 | Phase 01 P03 | 3min | 2 tasks | 2 files |
 | Phase 01-retained-component-host P04 | 10min | 2 tasks | 7 files |
 | Phase 04-consumer-example-and-reliability P01 | 6min | 2 tasks | 1 files |
+| Phase 05-headless-ui-test-framework P01 | 23min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -69,6 +70,8 @@ Decisions are logged in PROJECT.md Key Decisions table. Current roadmap implicat
 - [Phase 01-retained-component-host]: Resize or present failure is terminal for that surface and later native work becomes a no-op.
 - [Phase 04-consumer-example-and-reliability]: Use existing direct Rust regressions as no-unwind evidence; do not duplicate them behind catch_unwind wrappers.
 - [Phase 04-consumer-example-and-reliability]: Record the observed Windows/MSVC nightly toolchain only as an environment example, not an MSRV or cross-platform support promise.
+- [Phase 05] The native window and opt-in headless fixture share retained mount, layout, rendering, and pointer dispatch.
+- [Phase 05] Headless tests advance up to one pending frame at a time and use recorded logical bounds for named pointer input.
 
 ### Pending Todos
 
@@ -86,10 +89,10 @@ No current blockers. Advisory debt from v0.1 is recorded in the [archived audit]
 
 ## Session Continuity
 
-Last session: 2026-12-02T14:47:39.515Z
-Stopped at: Phase 5 context gathered
-Resume file: .planning/phases/05-headless-ui-test-framework/05-CONTEXT.md
+Last session: 2026-12-02T15:41:23.577Z
+Stopped at: Phase 5 complete, ready to plan Phase 6
+Resume file: None
 
 ## Operator Next Steps
 
-- Discuss Phase 5 with $gsd-discuss-phase 5.
+- Discuss Phase 6 with `$gsd-discuss-phase 6`.
