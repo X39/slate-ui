@@ -10,7 +10,7 @@ From the checkout root on a desktop with the default Skia/OpenGL backend, run
 cargo run --locked --features derive --example retained_counter
 ```
 
-In **SXML + MVVM**, the counter starts at **0**. Clicking **Increment counter** changes it to **1**. These are the binding and callback lines in the complete view. [bound_counter.sxml](examples/retained_counter/bound_counter.sxml)
+The counter starts at **0**. Clicking **Increment counter** changes it to **1**. These are the binding and callback lines in the complete view. [bound_counter.sxml](examples/retained_counter/bound_counter.sxml)
 
 ```xml
 <TextBlock Text="{Binding value}"/>
@@ -37,6 +37,30 @@ In your app, enable `derive` wherever the annotated model compiles.
 ```toml
 [dependencies]
 slate-ui = { path = "../slate-ui", features = ["derive"] }
+```
+
+An exposed name defaults to the exact Rust field name. Use `name = "other-name"` inside either field annotation to override it. The name must fit in one SXML member token and be unique across both roles.
+
+An `Observable<T>` clone shares its value and subscriptions. A directly stored custom display property or command must be cloneable, and its clone should share the state used by the view. A typed or erased `Rc` field shares the original property or command instance.
+
+If you rename the Cargo dependency, import the trait and derive from the alias. This example keeps graphics disabled.
+
+```toml
+[dependencies]
+slate-widgets = { package = "slate-ui", path = "../slate-ui", default-features = false, features = ["derive"] }
+```
+
+```rust
+use slate_widgets::ViewModel;
+```
+
+### Test the derive without graphics
+
+```powershell
+cargo test --locked -p slate-ui-derive
+cargo test --locked --no-default-features --features derive --test view_model_derive
+cargo test --locked --no-default-features --features derive --doc
+cargo test --locked -p slate-ui-renamed-consumer
 ```
 
 ## Run the handwritten counter

@@ -5,7 +5,7 @@ authors = ["X39 <marco@silipo.de>"]
 edition = "2018"
 
 [workspace]
-members = ["slate-ui-derive"]
+members = ["slate-ui-derive", "tests/renamed-consumer"]
 default-members = ["."]
 resolver = "2"
 

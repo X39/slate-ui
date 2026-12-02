@@ -16,6 +16,18 @@ jobs:
       run: cargo test --locked --all-targets --features derive,headless-test --verbose
     - name: Test public headless fixture without graphics
       run: cargo test --locked --no-default-features --features derive,headless-test --example retained_counter --test headless_counter --verbose
+    - name: Test handwritten lookup without graphics or derive
+      run: cargo test --locked --no-default-features --lib --example counter
+    - name: Test headless host without graphics or derive
+      run: cargo test --locked --no-default-features --features headless-test --lib view_host::
+    - name: Test public derive without graphics
+      run: cargo test --locked --no-default-features --features derive --test view_model_derive
+    - name: Test public derive documentation
+      run: cargo test --locked --no-default-features --features derive --doc
+    - name: Test derive expansion diagnostics
+      run: cargo test --locked -p slate-ui-derive
+    - name: Test derive through a renamed dependency
+      run: cargo test --locked -p slate-ui-renamed-consumer
     - name: Check release without graphics or test support
       run: cargo check --locked --release --no-default-features --lib --example counter
     - name: Check default release without test support
