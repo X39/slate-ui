@@ -1,8 +1,143 @@
+use crate::sxml::parser::BoundView;
+use crate::{Component, PointerEvent, Renderer, ScaleScope, Size};
+use std::{cell::Cell, rc::Rc, sync::Arc};
+
+struct MountObservers {
+    identity: Arc<()>,
+    dirty: Rc<Cell<bool>>,
+    _subscriptions: Vec<crate::Subscription>,
+}
+
+struct Mount {
+    observers: Option<MountObservers>,
+    root: Box<dyn Component>,
+}
+
+/// Graphics-neutral ownership and lifecycle for one retained component tree.
+pub(crate) struct ViewHost {
+    mounted: Option<Mount>,
+}
+
+impl ViewHost {
+    pub(crate) fn new() -> Self {
+        Self { mounted: None }
+    }
+
+    pub(crate) fn mount(&mut self, root: Box<dyn Component>) {
+        self.mounted = Some(Mount {
+            observers: None,
+            root,
+        });
+    }
+
+    pub(crate) fn mount_bound(
+        &mut self,
+        view: BoundView,
+        initially_dirty: bool,
+        wake: impl Fn(Arc<()>) + 'static,
+    ) {
+        self.mounted = None;
+        let identity = Arc::new(());
+        let dirty = Rc::new(Cell::new(initially_dirty));
+        let invalidate: Rc<dyn Fn()> = {
+            let identity = identity.clone();
+            let dirty = dirty.clone();
+            Rc::new(move || {
+                if !dirty.replace(true) {
+                    wake(identity.clone());
+                }
+            })
+        };
+        let subscriptions = view.subscribe(invalidate);
+        self.mounted = Some(Mount {
+            root: view.root,
+            observers: Some(MountObservers {
+                identity,
+                dirty,
+                _subscriptions: subscriptions,
+            }),
+        });
+    }
+
+    pub(crate) fn binding_wake(&self, identity: &Arc<()>) -> bool {
+        self.mounted
+            .as_ref()
+            .and_then(|mount| mount.observers.as_ref())
+            .is_some_and(|observers| {
+                Arc::ptr_eq(identity, &observers.identity) && observers.dirty.get()
+            })
+    }
+
+    pub(crate) fn pointer(&mut self, event: PointerEvent) -> bool {
+        self.mounted
+            .as_mut()
+            .is_some_and(|mount| mount.root.pointer(event))
+    }
+
+    pub(crate) fn cancel_pointer(&mut self) {
+        if let Some(mount) = self.mounted.as_mut() {
+            mount.root.pointer(PointerEvent::Cancel);
+        }
+    }
+
+    pub(crate) fn detach_observers(&mut self) {
+        if let Some(mount) = self.mounted.as_mut() {
+            mount.observers = None;
+        }
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.mounted = None;
+    }
+
+    pub(crate) fn mark_dirty(&self) {
+        if let Some(observers) = self
+            .mounted
+            .as_ref()
+            .and_then(|mount| mount.observers.as_ref())
+        {
+            observers.dirty.set(true);
+        }
+    }
+
+    pub(crate) fn needs_layout(&self) -> bool {
+        self.mounted
+            .as_ref()
+            .and_then(|mount| mount.observers.as_ref())
+            .is_some_and(|observers| observers.dirty.get())
+    }
+
+    pub(crate) fn layout(&mut self, size: Size<f32>, scale: ScaleScope) {
+        if let Some(observers) = self
+            .mounted
+            .as_ref()
+            .and_then(|mount| mount.observers.as_ref())
+        {
+            observers.dirty.set(false);
+        }
+        if let Some(mount) = self.mounted.as_mut() {
+            mount.root.measure(size, scale);
+            mount.root.arrange(size, scale);
+        }
+    }
+
+    pub(crate) fn render(&self, renderer: &mut dyn Renderer, scale: ScaleScope) -> bool {
+        let Some(mount) = self.mounted.as_ref() else {
+            return false;
+        };
+        mount.root.render(renderer, scale);
+        true
+    }
+}
+
 #[cfg(feature = "headless-test")]
 mod headless {
+    use super::ViewHost;
     use crate::sxml::parser::{SlateContext, SxmlError};
-    use crate::{Color, PointerEvent, Size, ViewModel};
+    use crate::{Color, Length, PointerEvent, Renderer, ScaleScope, Size, ViewModel};
+    use std::cell::Cell;
     use std::fmt::{Display, Formatter};
+    use std::rc::Rc;
 
     #[derive(Clone, Debug, PartialEq)]
     pub struct RecordedRectangle {
@@ -52,22 +187,110 @@ mod headless {
         }
     }
 
-    #[derive(Clone, Debug, PartialEq, Eq)]
-    pub struct HeadlessError {
-        message: String,
+    #[derive(Debug)]
+    pub enum HeadlessError {
+        Sxml(SxmlError),
+        InvalidViewport { reason: String },
     }
 
     impl Display for HeadlessError {
         fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
-            formatter.write_str(&self.message)
+            match self {
+                Self::Sxml(error) => Display::fmt(error, formatter),
+                Self::InvalidViewport { reason } => {
+                    write!(formatter, "invalid headless viewport: {reason}")
+                }
+            }
         }
     }
 
-    impl std::error::Error for HeadlessError {}
+    impl std::error::Error for HeadlessError {
+        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+            match self {
+                Self::Sxml(error) => Some(error),
+                Self::InvalidViewport { .. } => None,
+            }
+        }
+    }
+
+    impl HeadlessError {
+        pub fn sxml_error(&self) -> Option<&SxmlError> {
+            match self {
+                Self::Sxml(error) => Some(error),
+                Self::InvalidViewport { .. } => None,
+            }
+        }
+    }
+
+    #[derive(Default)]
+    struct RecordingRenderer {
+        records: Vec<DrawRecord>,
+        offset_x: f32,
+        offset_y: f32,
+    }
+
+    impl RecordingRenderer {
+        fn finish(self) -> RecordedFrame {
+            RecordedFrame {
+                records: self.records,
+            }
+        }
+    }
+
+    impl Renderer for RecordingRenderer {
+        fn draw_rectangle(
+            &mut self,
+            scale: ScaleScope,
+            x: Length<f32>,
+            y: Length<f32>,
+            width: Length<f32>,
+            height: Length<f32>,
+            fill: Color,
+        ) {
+            let x: f32 = scale.to_units_horizontal(x);
+            let y: f32 = scale.to_units_vertical(y);
+            let width: f32 = scale.to_units_horizontal(width);
+            let height: f32 = scale.to_units_vertical(height);
+            self.records.push(DrawRecord::Rectangle(RecordedRectangle {
+                x: self.offset_x + x,
+                y: self.offset_y + y,
+                width,
+                height,
+                fill,
+            }));
+        }
+
+        fn draw_text(
+            &mut self,
+            _scale: ScaleScope,
+            text: &str,
+            x: f32,
+            baseline: f32,
+            color: Color,
+        ) {
+            self.records.push(DrawRecord::Text(RecordedText {
+                text: text.to_owned(),
+                x: self.offset_x + x,
+                baseline: self.offset_y + baseline,
+                color,
+            }));
+        }
+
+        fn translate(&mut self, scale: ScaleScope, x: Length<f32>, y: Length<f32>) {
+            let x: f32 = scale.to_units_horizontal(x);
+            let y: f32 = scale.to_units_vertical(y);
+            self.offset_x += x;
+            self.offset_y += y;
+        }
+    }
 
     pub struct HeadlessFixture {
-        _root: Box<dyn crate::Component>,
+        host: ViewHost,
         latest_frame: Option<RecordedFrame>,
+        pending_redraw: Rc<Cell<bool>>,
+        scale: ScaleScope,
+        viewport: Size<f32>,
+        frame_count: usize,
     }
 
     impl HeadlessFixture {
@@ -76,25 +299,113 @@ mod headless {
             source_name: &str,
             document: &str,
             model: &dyn ViewModel,
-            _viewport: Size<f32>,
-            _scale: f32,
-        ) -> Result<Self, SxmlError> {
-            let view = registry.load_bound(source_name, document, model)?;
+            viewport: Size<f32>,
+            scale_factor: f32,
+        ) -> Result<Self, HeadlessError> {
+            let (viewport, scale) = normalize_viewport(viewport, scale_factor)?;
+            let view = registry
+                .load_bound(source_name, document, model)
+                .map_err(HeadlessError::Sxml)?;
+            let pending_redraw = Rc::new(Cell::new(true));
+            let wake_pending = pending_redraw.clone();
+            let mut host = ViewHost::new();
+            host.mount_bound(view, false, move |_| wake_pending.set(true));
+            host.layout(viewport, scale);
             Ok(Self {
-                _root: view.root,
+                host,
                 latest_frame: None,
+                pending_redraw,
+                scale,
+                viewport,
+                frame_count: 0,
             })
         }
 
-        pub fn pointer(&mut self, _event: PointerEvent) {}
+        pub fn pointer(&mut self, event: PointerEvent) {
+            if self.host.pointer(event) {
+                self.pending_redraw.set(true);
+            }
+        }
 
         pub fn advance(&mut self) -> Result<usize, HeadlessError> {
-            Ok(0)
+            if !self.pending_redraw.replace(false) {
+                return Ok(0);
+            }
+            if self.host.needs_layout() {
+                self.host.layout(self.viewport, self.scale);
+            }
+            let mut renderer = RecordingRenderer::default();
+            if self.host.render(&mut renderer, self.scale) {
+                self.latest_frame = Some(renderer.finish());
+                self.frame_count += 1;
+                Ok(1)
+            } else {
+                Ok(0)
+            }
         }
 
         pub fn latest_frame(&self) -> Option<&RecordedFrame> {
             self.latest_frame.as_ref()
         }
+
+        pub fn frame_count(&self) -> usize {
+            self.frame_count
+        }
+    }
+
+    fn normalize_viewport(
+        viewport: Size<f32>,
+        scale_factor: f32,
+    ) -> Result<(Size<f32>, ScaleScope), HeadlessError> {
+        if !scale_factor.is_finite() || scale_factor <= 0.0 {
+            return Err(invalid_viewport(format!(
+                "scale must be finite and positive, got {scale_factor}"
+            )));
+        }
+        let logical_width = logical_viewport_axis(viewport.width, scale_factor, "width")?;
+        let logical_height = logical_viewport_axis(viewport.height, scale_factor, "height")?;
+        let pixel_width = checked_pixels(logical_width, scale_factor, "width")?;
+        let pixel_height = checked_pixels(logical_height, scale_factor, "height")?;
+        Ok((
+            Size::new_units(logical_width, logical_height),
+            ScaleScope::new(pixel_width, pixel_height, scale_factor, scale_factor),
+        ))
+    }
+
+    fn logical_viewport_axis(
+        length: Length<f32>,
+        scale_factor: f32,
+        axis: &str,
+    ) -> Result<f32, HeadlessError> {
+        let logical = match length {
+            Length::Pixels(value) => value / scale_factor,
+            Length::Units(value) => value,
+            Length::Percentage(value) => {
+                return Err(invalid_viewport(format!(
+                    "{axis} cannot use percentage length {value}; use logical units or pixels"
+                )))
+            }
+        };
+        if !logical.is_finite() || logical <= 0.0 {
+            return Err(invalid_viewport(format!(
+                "{axis} must resolve to a finite positive logical length, got {logical}"
+            )));
+        }
+        Ok(logical)
+    }
+
+    fn checked_pixels(logical: f32, scale_factor: f32, axis: &str) -> Result<usize, HeadlessError> {
+        let pixels = (logical * scale_factor).round();
+        if !pixels.is_finite() || pixels < 1.0 || pixels > usize::MAX as f32 {
+            return Err(invalid_viewport(format!(
+                "{axis} resolves to an unsupported drawable size of {pixels} pixels"
+            )));
+        }
+        Ok(pixels as usize)
+    }
+
+    fn invalid_viewport(reason: String) -> HeadlessError {
+        HeadlessError::InvalidViewport { reason }
     }
 }
 

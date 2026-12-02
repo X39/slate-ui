@@ -1,5 +1,6 @@
 use crate::abstraction::{Component, RenderSurface, SurfaceError, SurfaceOperation};
 use crate::data::{Length, ScaleScope, Size};
+use crate::view_host::ViewHost;
 use winit::window::WindowId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -11,24 +12,13 @@ pub(crate) enum WindowState {
     Failed,
 }
 
-use std::{cell::Cell, rc::Rc, sync::Arc};
-
-struct MountObservers {
-    identity: Arc<()>,
-    dirty: Rc<Cell<bool>>,
-    _subscriptions: Vec<crate::Subscription>,
-}
-
-struct Mount {
-    observers: Option<MountObservers>,
-    root: Box<dyn Component>,
-}
+use std::sync::Arc;
 
 pub struct AppWindow {
     pub(crate) id: Option<WindowId>,
     pub(crate) generation: usize,
     pub(crate) render_surface: Option<Box<dyn RenderSurface>>,
-    mounted: Option<Mount>,
+    host: ViewHost,
     cursor: Option<(f32, f32)>,
     state: WindowState,
     pub window_width_px: usize,
@@ -62,7 +52,7 @@ impl AppWindow {
         AppWindow {
             id,
             render_surface,
-            mounted: None,
+            host: ViewHost::new(),
             cursor: None,
             state,
             generation,
@@ -75,10 +65,7 @@ impl AppWindow {
 
     pub fn mount(&mut self, root: Box<dyn Component>) {
         self.cancel_pointer();
-        self.mounted = Some(Mount {
-            root,
-            observers: None,
-        });
+        self.host.mount(root);
         self.layout_root();
         self.request_redraw();
     }
@@ -89,45 +76,19 @@ impl AppWindow {
         wake: impl Fn(Arc<()>) + 'static,
     ) {
         self.cancel_pointer();
-        self.mounted = None;
-        let identity = Arc::new(());
-        let dirty = Rc::new(Cell::new(!self.is_live()));
-        let invalidate: Rc<dyn Fn()> = {
-            let identity = identity.clone();
-            let dirty = dirty.clone();
-            Rc::new(move || {
-                if !dirty.replace(true) {
-                    wake(identity.clone())
-                }
-            })
-        };
-        let subscriptions = view.subscribe(invalidate);
-        let observers = Some(MountObservers {
-            identity,
-            dirty,
-            _subscriptions: subscriptions,
-        });
-        self.mounted = Some(Mount {
-            root: view.root,
-            observers,
-        });
+        self.host.mount_bound(view, !self.is_live(), wake);
         self.layout_root();
         self.request_redraw();
     }
 
     pub(crate) fn binding_wake(&self, identity: &Arc<()>) {
-        if self
-            .mounted
-            .as_ref()
-            .and_then(|m| m.observers.as_ref())
-            .is_some_and(|o| Arc::ptr_eq(identity, &o.identity) && o.dirty.get())
-        {
+        if self.host.binding_wake(identity) {
             self.request_redraw();
         }
     }
 
     fn pointer(&mut self, event: crate::PointerEvent) {
-        if self.is_live() && self.mounted.as_mut().is_some_and(|m| m.root.pointer(event)) {
+        if self.is_live() && self.host.pointer(event) {
             self.request_redraw();
         }
     }
@@ -197,18 +158,14 @@ impl AppWindow {
     }
 
     fn detach_observers(&mut self) {
-        if let Some(mount) = self.mounted.as_mut() {
-            mount.observers = None;
-        }
+        self.host.detach_observers();
     }
 
     pub(crate) fn begin_close(&mut self) -> Result<(), SurfaceError> {
         if self.can_close() {
             self.detach_observers();
             self.state = WindowState::Closing;
-            if let Some(mount) = self.mounted.as_mut() {
-                mount.root.pointer(crate::PointerEvent::Cancel);
-            }
+            self.host.cancel_pointer();
             return self.release_surface();
         }
         Ok(())
@@ -217,7 +174,7 @@ impl AppWindow {
     pub(crate) fn destroy(&mut self) -> Result<(), SurfaceError> {
         self.state = WindowState::Vacant;
         self.id = None;
-        self.mounted = None;
+        self.host.clear();
         self.release_surface()
     }
 
@@ -260,13 +217,7 @@ impl AppWindow {
         if width == 0 || height == 0 {
             self.state = WindowState::Suspended;
             // Restoration already performs layout. Suppress further wakeups in the interim.
-            if let Some(observers) = self
-                .mounted
-                .as_ref()
-                .and_then(|mount| mount.observers.as_ref())
-            {
-                observers.dirty.set(true);
-            }
+            self.host.mark_dirty();
             return Ok(());
         }
         if let Some(surface) = self.render_surface.as_mut() {
@@ -309,15 +260,9 @@ impl AppWindow {
         if self.window_width_px == 0 || self.window_height_px == 0 {
             return;
         }
-        if let Some(o) = self.mounted.as_ref().and_then(|m| m.observers.as_ref()) {
-            o.dirty.set(false);
-        }
         let size = self.window_size_in_units();
         let scale = self.scale_scope();
-        if let Some(Mount { root, .. }) = self.mounted.as_mut() {
-            root.measure(size, scale);
-            root.arrange(size, scale);
-        }
+        self.host.layout(size, scale);
     }
 
     pub fn redraw(&mut self) -> Result<(), SurfaceError> {
@@ -333,17 +278,10 @@ impl AppWindow {
             return Ok(());
         }
         let scale = self.scale_scope();
-        if self
-            .mounted
-            .as_ref()
-            .and_then(|m| m.observers.as_ref())
-            .is_some_and(|o| o.dirty.get())
-        {
+        if self.host.needs_layout() {
             self.layout_root();
         }
-        let (Some(Mount { root, .. }), Some(surface)) =
-            (self.mounted.as_ref(), self.render_surface.as_mut())
-        else {
+        let Some(surface) = self.render_surface.as_mut() else {
             return Ok(());
         };
         if let Err(error) = surface.start_rendering() {
@@ -351,7 +289,7 @@ impl AppWindow {
             self.state = WindowState::Failed;
             return Err(SurfaceError::new(SurfaceOperation::PresentFrame, error));
         }
-        root.render(surface.renderer(), scale);
+        self.host.render(surface.renderer(), scale);
         if let Err(error) = surface.finish_rendering() {
             self.detach_observers();
             self.state = WindowState::Failed;
