@@ -6,7 +6,7 @@
     {
       "number": "5",
       "name": "Headless UI Test Framework",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "number": "6",
@@ -29,5 +29,5 @@
     "label": "Advance to the next step (plan phase 5)",
     "reason": "Phase 1 of 4 — needs a plan"
   },
-  "updated_at": "2026-12-02T14:27:49.355Z"
+  "updated_at": "2026-12-02T15:08:52.723Z"
 }

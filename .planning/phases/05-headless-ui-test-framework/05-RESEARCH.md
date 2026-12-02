@@ -324,10 +324,10 @@ The public fixture should preserve explicit bounded progression but return a str
 |---|-------|---------|---------------|
 | — | None. Proposed type/module/feature spellings are recommendations under explicitly delegated discretion, not claims about current repository values. [VERIFIED: .planning/phases/05-headless-ui-test-framework/05-CONTEXT.md:28-30] | — | — |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Feature spelling:** use `test-support`; the required non-default/dev-dependency/exclusion behavior is locked, while spelling is delegated. [VERIFIED: .planning/phases/05-headless-ui-test-framework/05-CONTEXT.md:14-15,28-30]
-2. **Duplicate names:** detect ambiguity when a recorded frame is completed and return an error from lookup/click; a tree-wide namescope is unnecessary in Phase 5. [VERIFIED: src/abstraction.rs:166-238; .planning/phases/05-headless-ui-test-framework/05-CONTEXT.md:19-25]
+1. **Feature spelling — RESOLVED.** Plan 05-01 selects the non-default `headless-test` feature. See `05-CONTEXT.md` D-02 and `05-01-PLAN.md` task 1.
+2. **Duplicate names — RESOLVED.** Plan 05-01 detects ambiguity in the recorded frame and returns an error from lookup and click. See `05-01-PLAN.md` task 2.
 
 ## Environment Availability
 

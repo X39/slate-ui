@@ -28,7 +28,9 @@ Establish the headless counter as a repeatable baseline, then generate the model
 3. A click increments once, a cancelled gesture leaves the count unchanged, and an external model write updates rendered text.
 4. Idle checks observe zero extra frames. After a rejected replacement, the old view still renders and responds to input.
 
-**Plans**: TBD
+**Plans**
+
+- [ ] [05-01-PLAN.md](phases/05-headless-ui-test-framework/05-01-PLAN.md) — Shared retained view host and consumer headless counter tests.
 
 ### Phase 6: View-Model Derive
 
@@ -76,7 +78,7 @@ Establish the headless counter as a repeatable baseline, then generate the model
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 5. Headless UI Test Framework | 0/TBD | Not started | — |
+| 5. Headless UI Test Framework | 0/1 | Planned | — |
 | 6. View-Model Derive | 0/TBD | Not started | — |
 | 7. Compiled and Runtime SXML | 0/TBD | Not started | — |
 | 8. SXML Control Templates | 0/TBD | Not started | — |

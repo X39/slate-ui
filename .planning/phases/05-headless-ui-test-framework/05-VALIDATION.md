@@ -15,8 +15,9 @@ created: "2026-12-02"
 | --- | --- |
 | Existing graphics-disabled behavior | `cargo test --locked --no-default-features --lib --example retained_counter` |
 | Existing native-adapter behavior with fake surfaces | `cargo test --locked --all-targets` |
-| Consumer acceptance with graphics disabled | Cargo integration test for the existing counter, using the public opt-in fixture |
-| Release packaging | `cargo check --locked --release --lib` and evidence that the default build omits the fixture feature |
+| Consumer acceptance with graphics disabled | `cargo test --locked --no-default-features --features headless-test --test headless_counter` |
+| Recording and scheduling regressions | `cargo test --locked --no-default-features --features headless-test --lib view_host::` |
+| Release packaging | `cargo check --locked --release --lib` and `cargo check --locked --release --no-default-features --lib --example retained_counter` |
 
 ## Sampling Rate
 
@@ -24,11 +25,11 @@ Run the relevant Cargo test after each implementation task. Run the full accepta
 
 ## Per-Requirement Verification Map
 
-| Requirement | Automated verification | Status |
-| --- | --- | --- |
-| TEST-01 | Mount the real SXML and counter model from a Cargo integration test with default features disabled | Pending |
-| TEST-02 | Exercise named and logical pointer input, advance pending work, and inspect text, bounds, and frame counts | Pending |
-| TEST-03 | Assert click, cancellation, external model updates, idle, and failed replacement recovery through the fixture | Pending |
+| Task | Requirement | Automated verification | Status |
+| --- | --- | --- | --- |
+| 05-01-01 | TEST-01, TEST-02 | Graphics-disabled consumer test and default-feature application and window unit tests | Pending |
+| 05-01-02 | TEST-02, TEST-03 | Consumer interaction test and `view_host::` tests for frame recording and scheduling | Pending |
+| 05-01-03 | TEST-01 | Consumer integration command, both release checks, and default all-target test | Pending |
 
 ## Wave 0 Requirements
 
