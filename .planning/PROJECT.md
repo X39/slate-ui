@@ -21,15 +21,15 @@ The sample's `TextBlock`, `Button`, `{Binding my_property}` and `{Callback on_bu
 - [x] Cargo builds a desktop binary with a default Skia/OpenGL backend. The existing six color tests pass. See [testing](codebase/TESTING.md) for what they exercise.
 - [x] The prototype has Rust contracts for layout, drawing, surfaces and type registration. `ScrollBar` measures and arranges its state, then draws rectangle visuals through a renderer. See [architecture](codebase/ARCHITECTURE.md).
 
-- [x] An application can load, validate, lay out and display a static SXML view. The Windows desktop tests verify literal text in document order, a registered Rust numeral and same-window recovery after a rejected replacement. See [Phase 2 verification](phases/02-static-sxml-view/02-VERIFICATION.md).
+- [x] An application can load, validate, lay out and display a static SXML view. The Windows desktop tests verify literal text in document order, a registered Rust numeral and same-window recovery after a rejected replacement. See [Phase 2 verification](milestones/v0.1-phases/02-static-sxml-view/02-VERIFICATION.md).
 
-### Active
+### Validated in v0.1
 
-- [ ] An external crate can register and compose a custom component through documented public traits.
-- [ ] A view can observe a typed property and invoke a command on a Rust view model.
-- [ ] Recoverable failures are visible to the caller. A settled view does bounded work when idle and after a property change.
+- [x] An external crate can register and compose a custom component through documented public traits.
+- [x] A view can observe a typed property and invoke a command on a Rust view model.
+- [x] Recoverable failures are visible to the caller. A settled view does bounded work when idle and after a property change.
 
-The [requirements](REQUIREMENTS.md) define the evidence for each outcome. The [roadmap](ROADMAP.md) assigns each one to a phase.
+The [requirements](milestones/v0.1-REQUIREMENTS.md) define the evidence for each outcome. The [roadmap](ROADMAP.md) assigns each one to a phase.
 
 ### Out of Scope for the First Milestone
 
@@ -74,4 +74,4 @@ Prove the harness with a click that increments exactly once, a cancelled gesture
 
 At each phase boundary, move verified capabilities into the baseline, link the evidence, and update any decision that changed. At milestone review, use experience implementing and consuming the example to choose the next controls and MVVM features.
 
-*Last updated 2026-12-01 at project initialization.*
+*Updated 2026-12-02 after acceptance of v0.1.*

@@ -25,7 +25,7 @@ See [.planning/PROJECT.md](.planning/PROJECT.md) for priorities and open design 
 <!-- GSD:workflow-start source:GSD defaults -->
 ## GSD
 
-The [roadmap](.planning/ROADMAP.md) defines phase outcomes. The [requirements](.planning/REQUIREMENTS.md) map each acceptance criterion to its phase. Read [project state](.planning/STATE.md) for the current position. Use `$gsd-discuss-phase 1` to discuss the first phase or `$gsd-plan-phase 1` to plan it directly.
+The [roadmap](.planning/ROADMAP.md) links the completed milestone. Its [archived requirements](.planning/milestones/v0.1-REQUIREMENTS.md) map each acceptance criterion to its phase. Read [project state](.planning/STATE.md) for the current position.
 
 The [architecture map](.planning/codebase/ARCHITECTURE.md) traces the existing runtime. The [testing baseline](.planning/codebase/TESTING.md) records the verified build configuration and coverage gaps.
 <!-- GSD:workflow-end -->

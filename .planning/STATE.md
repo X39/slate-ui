@@ -2,14 +2,12 @@
 gsd_state_version: "1.0"
 milestone: v0.1
 milestone_name: Working SXML example
-current_phase: 4
-current_plan: Not started
-status: completed
+status: Awaiting next milestone
 stopped_at: Phase 4 complete — all phases complete
-last_updated: "2026-12-02T13:54:46.121Z"
+last_updated: "2026-12-02T14:03:01.572Z"
 last_activity: 2026-12-02
-last_activity_desc: Phase 4 complete
-state_head: a7611f594ffc3e8ba1095fba62fec4c9cf90edac
+last_activity_desc: Milestone v0.1 completed and archived
+state_head: 45953a6306e5d5f916c85e15e38d49f464150557
 progress:
   total_phases: 4
   completed_phases: 4
@@ -25,17 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-01)
 
 **Core value:** A Rust developer can describe a view in SXML, bind it to testable Rust state, and understand what went wrong when the view cannot be built or updated.
-**Current focus:** Phase 4 — Consumer Example and Reliability
+**Current focus:** Awaiting the next milestone.
 
 ## Current Position
 
-Phase: 4
-Current Plan: Not started
-Total Plans in Phase: 1
-Status: All phases complete
-Last activity: 2026-12-02 — Phase 4 complete
-
-Progress: [██████████] 100%
+Phase: Milestone v0.1 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-12-02 — Milestone v0.1 completed and archived
 
 ## Performance Metrics
 
@@ -78,7 +73,7 @@ None yet.
 
 ### Blockers/Concerns
 
-The owner approved the revised counter sample. All four phases passed. Milestone audit found advisory debt; archival awaits the audit disposition. See v0.1-MILESTONE-AUDIT.md.
+The owner approved the revised counter sample. All four phases passed. The milestone was archived with advisory debt recorded in the [audit](milestones/v0.1-MILESTONE-AUDIT.md).
 
 ## Deferred Items
 
@@ -91,3 +86,7 @@ The owner approved the revised counter sample. All four phases passed. Milestone
 Last session: 2026-12-02T11:49:51.880Z
 Stopped at: Phase 4 complete — all phases complete
 Resume file: None
+
+## Operator Next Steps
+
+- Start the next milestone with $gsd-new-milestone
