@@ -141,10 +141,10 @@ cargo test --locked --all-targets
 ```
 
 The optional native suite requires Windows with an unlocked visible desktop,
-Python 3 and Pillow. It opens, manipulates and closes real windows serially:
+Python 3 and Pillow. It takes control of the mouse and opens foreground windows. Run it only when the desktop is available for that purpose.
 
 ```powershell
-python tests/e2e/retained_counter_windows.py -v
+python tests/e2e/retained_counter_windows.py --interactive-desktop -v
 ```
 
 # The Theory
@@ -261,7 +261,7 @@ it is the way used by non-rust ui frameworks for a reason.
 From an unlocked Windows desktop with Rust, Python 3 and Pillow installed, run:
 
 ```powershell
-python tests/e2e/retained_counter_windows.py
+python tests/e2e/retained_counter_windows.py --interactive-desktop
 ```
 
 The test builds the locked example, opens its window briefly, checks the displayed panel and numeral at landscape and portrait sizes, covers and uncovers the client, minimizes and restores it, and closes it. Keep the desktop visible while it runs. The Linux Cargo job runs the headless layout and lifecycle tests.

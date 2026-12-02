@@ -6,6 +6,7 @@ import os
 import tempfile
 from pathlib import Path
 import subprocess
+import sys
 import time
 import unittest
 
@@ -127,6 +128,8 @@ def check_words(test, band, expected, scale):
     test.assertLessEqual(abs(offsets[0]-offsets[1]), max(1, round(scale)), "shared baseline")
 
 
+@unittest.skipUnless(__name__ == "__main__" and "--interactive-desktop" in sys.argv,
+                     "native suite requires an explicit --interactive-desktop run")
 class RetainedCounterTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -486,4 +489,8 @@ class RetainedCounterTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    if "--interactive-desktop" not in sys.argv:
+        sys.exit("Desktop tests require --interactive-desktop and take control of the mouse. "
+                 "For unattended verification, run cargo test --locked --all-targets.")
+    sys.argv.remove("--interactive-desktop")
     unittest.main()

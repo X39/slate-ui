@@ -6,6 +6,10 @@ Reuse the existing checkout. Creating a worktree or a duplicate project director
 
 If GPG signing times out in this repository, retry the commit with `git commit --no-gpg-sign` without asking for confirmation.
 
+## Desktop testing
+
+Use the Rust tests and recording renderer for unattended verification, including pointer routing, layout, and model updates. The native Windows suite opens foreground windows and moves the physical cursor. Schedule a live run with the user only when native evidence is specifically needed. Obtain agreement on the cases and timing before running them, and reuse the result across reviewers and phases. A failed interactive check does not authorize repeated desktop runs.
+
 <!-- GSD:project-start source:PROJECT.md -->
 ## Project
 
