@@ -11,19 +11,19 @@ Deliver a reusable fixture that mounts the real SXML counter and its Rust view m
 <decisions>
 ## Consumer API
 
-- **D-01.** Lead with one fixture for the usual mount, drive, and inspect workflow. Support customization and lower-level access where they serve a concrete test need. The guide starts with the headless counter integration test and links to the existing plain Rust view-model tests. Those tests call the command directly and inspect model state.
-- **D-02.** Gate the public fixture and recording renderer behind a non-default Cargo feature in `slate-ui`. Document enabling it on the consumer's dev-dependency and verify that the normal release build excludes test support. Reuse production behavior beneath that feature boundary.
+- **D-01:** Lead with one fixture for the usual mount, drive, and inspect workflow. Support customization and lower-level access where they serve a concrete test need. The guide starts with the headless counter integration test and links to the existing plain Rust view-model tests. Those tests call the command directly and inspect model state.
+- **D-02:** Gate the public fixture and recording renderer behind a non-default Cargo feature in `slate-ui`. Document enabling it on the consumer's dev-dependency and verify that the normal release build excludes test support. Reuse production behavior beneath that feature boundary.
 
 ## Input and pending work
 
-- **D-03.** Give the increment button a stable explicit SXML control name. A named click resolves the control's layout bounds and sends logical pointer events through production routing. Expose individual logical pointer events for cancellation, hit testing, and other routing assertions.
-- **D-04.** Advance pending UI work explicitly after an input action or external model write. Report the number of frames produced by each advance so a subsequent idle advance can be checked for zero frames.
+- **D-03:** Give the increment button a stable explicit SXML control name. A named click resolves the control's layout bounds and sends logical pointer events through production routing. Expose individual logical pointer events for cancellation, hit testing, and other routing assertions.
+- **D-04:** Advance pending UI work explicitly after an input action or external model write. Report the number of frames produced by each advance so a subsequent idle advance can be checked for zero frames.
 
 ## Render assertions
 
-- **D-05.** Retain the latest recorded frame and expose frame counts, rendered text, and logical geometry. Keep raw draw records available for specialized assertions. Tests that need intermediate states can advance and inspect each step.
-- **D-06.** Return inspectable values for ordinary Rust assertions and provide focused assertion helpers that summarize the latest frame on failure.
-- **D-07.** Check usable bounds, expected relative order, and viewport containment in the counter test. Leave exact logical coordinates available for targeted layout regressions.
+- **D-05:** Retain the latest recorded frame and expose frame counts, rendered text, and logical geometry. Keep raw draw records available for specialized assertions. Tests that need intermediate states can advance and inspect each step.
+- **D-06:** Return inspectable values for ordinary Rust assertions and provide focused assertion helpers that summarize the latest frame on failure.
+- **D-07:** Check usable bounds, expected relative order, and viewport containment in the counter test. Leave exact logical coordinates available for targeted layout regressions.
 
 ## Delegated implementation choices
 
