@@ -2,25 +2,50 @@
 
 Slate UI is a pre-alpha Rust desktop UI framework. The counter example pairs a declarative SXML view with an observable Rust view model.
 
-## Run the MVVM counter
+## Run the derived SXML counter
 
 From the checkout root on a desktop with the default Skia/OpenGL backend, run
 
 ```powershell
-cargo run --locked --example counter
+cargo run --locked --features derive --example retained_counter
 ```
 
-The counter starts at **0**. Clicking **Increment** changes it to **1**. The complete view is [counter.sxml](examples/counter/counter.sxml).
+In **SXML + MVVM**, the counter starts at **0**. Clicking **Increment counter** changes it to **1**. These are the binding and callback lines in the complete view. [bound_counter.sxml](examples/retained_counter/bound_counter.sxml)
 
 ```xml
-<StackPanel xmlns="http://slate-ui.dev/schema">
-    <TextBlock Text="Counter value"/>
-    <TextBlock Text="{Binding value}"/>
-    <Button Text="Increment" onClick="{Callback increment}"/>
-</StackPanel>
+<TextBlock Text="{Binding value}"/>
+<Button Name="increment" Text="Increment counter" onClick="{Callback increment}"/>
 ```
 
-The default XML namespace selects Slate’s built-in controls. `StackPanel` arranges its children vertically in document order. `TextBlock.Text` accepts a literal or a one-way property binding. `Button.onClick` takes the name of a view-model command. The framework handles layout, painting and pointer input. This view needs only the SXML file.
+`TextBlock.Text` reads an observable property. `Button.onClick` invokes a command. The derived lookup exposes the model fields marked with `#[view_model(...)]`. [CounterModel](examples/retained_counter/model.rs)
+
+```rust
+use slate_ui::{Command, Observable, ViewModel};
+use std::rc::Rc;
+
+#[derive(ViewModel)]
+struct CounterModel {
+    #[view_model(property)]
+    value: Observable<i32>,
+    #[view_model(command)]
+    increment: Rc<dyn Command>,
+}
+```
+
+In your app, enable `derive` wherever the annotated model compiles.
+
+```toml
+[dependencies]
+slate-ui = { path = "../slate-ui", features = ["derive"] }
+```
+
+## Run the handwritten counter
+
+The service-backed counter implements `ViewModel::resolve` directly and runs with the default graphics backend. [counter.sxml](examples/counter/counter.sxml)
+
+```powershell
+cargo run --locked --example counter
+```
 
 ### Where each piece lives
 
@@ -43,7 +68,7 @@ When Slate loads the view, it asks `CounterViewModel::resolve` for each name use
 | `{Binding value}` | An observable integer. The text block reads it on first display and again when it changes. |
 | `{Callback increment}` | A command. The button invokes it when clicked. |
 
-The two match arms in [view_model.rs](examples/counter/view_model.rs) make that lookup explicit. The [retained counter model](examples/retained_counter/model.rs) generates the same lookup with the opt-in `derive` feature.
+The two match arms expose the names from the view. [view_model.rs](examples/counter/view_model.rs)
 
 ### What happens when I click Increment?
 
@@ -65,7 +90,7 @@ let increment: Rc<dyn Command> = Rc::new(move || {
 });
 ```
 
-Cloning an `Observable` gives the command a handle to the same value the text block observes. Both versions use the SXML shown above.
+Cloning an `Observable` gives the command a handle to the same value the text block observes.
 
 ### Try it in a Rust test
 
@@ -85,11 +110,11 @@ The separate [retained_counter](examples/retained_counter.rs) target exercises t
 
 The headless counter test mounts the real retained counter registry, SXML document, and `CounterModel` without creating a window or graphics surface. See the [integration test](tests/headless_counter.rs) and [SXML document](examples/retained_counter/bound_counter.sxml).
 
-Enable the fixture on the consumer’s dev-dependency.
+Use `headless-test` on the consumer’s dev-dependency for the fixture. The example also enables `derive` to compile the annotated model with graphics defaults disabled.
 
 ```toml
 [dev-dependencies]
-slate-ui = { path = "../slate-ui", default-features = false, features = ["headless-test"] }
+slate-ui = { path = "../slate-ui", default-features = false, features = ["derive", "headless-test"] }
 ```
 
 Build the same `SlateContext` and model as the application, set a logical viewport, and advance pending work explicitly.
