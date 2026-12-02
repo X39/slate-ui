@@ -16,7 +16,7 @@
     {
       "number": "3",
       "name": "Bound Counter Interaction",
-      "status": "in_progress"
+      "status": "complete"
     },
     {
       "number": "4",
@@ -26,8 +26,8 @@
   ],
   "next": {
     "command": "$gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 3 of 4 · 50% · executing"
+    "label": "Advance to the next step (plan phase 4)",
+    "reason": "Phase 4 of 4 — needs a plan"
   },
-  "updated_at": "2026-12-01T18:25:49.419Z"
+  "updated_at": "2026-12-02T11:18:45.349Z"
 }
