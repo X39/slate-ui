@@ -125,21 +125,43 @@ impl OwnedProperty for Rc<dyn DisplayProperty> {
     }
 }
 
-#[derive(Clone)]
-pub struct Command(Rc<dyn Fn()>);
+/// A parameterless action that a view can invoke.
+pub trait Command {
+    fn invoke(&self);
+}
 
-impl Command {
-    pub fn new(invoke: impl Fn() + 'static) -> Self {
-        Self(Rc::new(invoke))
+impl<F: Fn()> Command for F {
+    fn invoke(&self) {
+        self();
     }
-    pub fn invoke(&self) {
-        (self.0)();
+}
+
+#[doc(hidden)]
+pub trait OwnedCommand {
+    fn owned_command(&self) -> Rc<dyn Command>;
+}
+
+impl<T: Command + Clone + 'static> OwnedCommand for T {
+    fn owned_command(&self) -> Rc<dyn Command> {
+        Rc::new(self.clone())
+    }
+}
+
+impl<T: Command + 'static> OwnedCommand for Rc<T> {
+    fn owned_command(&self) -> Rc<dyn Command> {
+        self.clone()
+    }
+}
+
+impl OwnedCommand for Rc<dyn Command> {
+    fn owned_command(&self) -> Rc<dyn Command> {
+        self.clone()
     }
 }
 
 pub enum Member {
     Property(Rc<dyn DisplayProperty>),
-    Command(Command),
+    Command(Rc<dyn Command>),
 }
 
 pub trait ViewModel {
@@ -184,6 +206,24 @@ mod tests {
         assert_eq!(value.text(), "2");
         assert_eq!(property.text(), "2");
         assert_eq!(notifications.get(), 1);
+    }
+
+    #[test]
+    fn owned_handles_invoke_named_and_closure_commands() {
+        struct Increment(Rc<Cell<i32>>);
+
+        impl Command for Increment {
+            fn invoke(&self) {
+                self.0.set(self.0.get() + 1);
+            }
+        }
+
+        let count = Rc::new(Cell::new(0));
+        Rc::new(Increment(count.clone())).owned_command().invoke();
+        let recorded = count.clone();
+        let closure: Rc<dyn Command> = Rc::new(move || recorded.set(recorded.get() + 2));
+        closure.owned_command().invoke();
+        assert_eq!(count.get(), 3);
     }
 
     #[test]

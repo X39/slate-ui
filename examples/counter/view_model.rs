@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 pub struct CounterViewModel {
     value: Observable<i32>,
-    increment: Command,
+    increment: Rc<dyn Command>,
 }
 
 impl CounterViewModel {
@@ -14,7 +14,7 @@ impl CounterViewModel {
 
         // Both handles refer to the same observable. The command owns this one.
         let displayed = value.clone();
-        let increment = Command::new(move || {
+        let increment: Rc<dyn Command> = Rc::new(move || {
             // Update the model through the sample's simulated external API.
             let mut counter = store.load();
             counter.increment();

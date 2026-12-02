@@ -346,13 +346,13 @@ fn explicit_space_reference_is_literal_content() {
 #[test]
 fn binding_diagnostic() {
     use crate::components::{Button, TextBlock, TextMetrics};
-    use crate::{Command, Member, Observable, ScaleScope, ViewModel};
+    use crate::{Member, Observable, ScaleScope, ViewModel};
     struct Model;
     impl ViewModel for Model {
         fn resolve(&self, name: &str) -> Option<Member> {
             match name {
                 "value" => Some(Member::Property(Rc::new(Observable::new(1)))),
-                "increment" => Some(Member::Command(Command::new(|| {
+                "increment" => Some(Member::Command(Rc::new(|| {
                     panic!("command ran during validation")
                 }))),
                 _ => None,

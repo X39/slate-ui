@@ -180,7 +180,7 @@ impl Bindings<'_> {
         &self,
         attribute: &Property,
         target: &str,
-    ) -> Result<crate::Command, ConstructionError> {
+    ) -> Result<std::rc::Rc<dyn crate::Command>, ConstructionError> {
         match self.member(attribute, target, "Callback", "command")? {
             crate::Member::Command(command) => Ok(command),
             crate::Member::Property(_) => Err(attribute.token.error(format!(

@@ -577,7 +577,7 @@ mod bound_tests {
         let calls = Rc::new(Cell::new(0));
         let record = calls.clone();
         let increment = model.increment.clone();
-        model.increment = slate_ui::Command::new(move || {
+        model.increment = Rc::new(move || {
             record.set(record.get() + 1);
             increment.invoke();
         });

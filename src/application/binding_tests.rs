@@ -322,7 +322,7 @@ fn pointer_host_cancels_stale_activations() {
             }
             let calls = self.calls.clone();
             let value = self.model.value.clone();
-            Some(crate::Member::Command(crate::Command::new(move || {
+            Some(crate::Member::Command(Rc::new(move || {
                 calls.set(calls.get() + 1);
                 value.set(value.get() + 1);
             })))

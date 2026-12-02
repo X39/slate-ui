@@ -60,7 +60,7 @@ If the view model owns the count, it can start at zero and define the command in
 ```rust
 let value = Observable::new(0_i32);
 let displayed = value.clone();
-let increment = Command::new(move || {
+let increment: Rc<dyn Command> = Rc::new(move || {
     displayed.set(displayed.get().saturating_add(1));
 });
 ```

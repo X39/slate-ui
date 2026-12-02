@@ -3,14 +3,14 @@ use std::rc::Rc;
 
 pub struct CounterModel {
     pub value: Observable<i32>,
-    pub increment: Command,
+    pub increment: Rc<dyn Command>,
 }
 
 impl CounterModel {
     pub fn new() -> Self {
         let value = Observable::new(0i32);
         let count = value.clone();
-        let increment = Command::new(move || {
+        let increment: Rc<dyn Command> = Rc::new(move || {
             count.set(count.get().saturating_add(1));
         });
         Self { value, increment }

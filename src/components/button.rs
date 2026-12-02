@@ -7,7 +7,7 @@ pub struct Button {
     label: String,
     #[cfg(feature = "headless-test")]
     name: Option<String>,
-    command: Command,
+    command: Rc<dyn Command>,
     metrics: Rc<dyn TextMetrics>,
     width: f32,
     height: f32,
@@ -238,7 +238,7 @@ mod tests {
                 label: "Increment".into(),
                 #[cfg(feature = "headless-test")]
                 name: None,
-                command: Command::new(|| {}),
+                command: Rc::new(|| {}),
                 metrics: Rc::new(Metrics),
                 width: 0.,
                 height: 0.,
