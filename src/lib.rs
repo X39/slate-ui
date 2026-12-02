@@ -1,4 +1,4 @@
-#[cfg(test)]
+#[cfg(any(test, feature = "derive"))]
 extern crate self as slate_ui;
 
 pub mod abstraction;
@@ -8,6 +8,8 @@ pub mod data;
 pub mod mvvm;
 pub mod sxml;
 pub use mvvm::{Command, DisplayProperty, Member, Observable, Subscription, ViewModel};
+#[cfg(feature = "derive")]
+pub use slate_ui_derive::ViewModel;
 pub mod visuals;
 #[cfg(any(feature = "skia-gl", feature = "headless-test"))]
 mod view_host;

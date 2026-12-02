@@ -1,8 +1,11 @@
-use slate_ui::{Command, Member, Observable, ViewModel};
+use slate_ui::{Command, Observable, ViewModel};
 use std::rc::Rc;
 
+#[derive(ViewModel)]
 pub struct CounterModel {
+    #[view_model(property)]
     pub value: Observable<i32>,
+    #[view_model(command)]
     pub increment: Rc<dyn Command>,
 }
 
@@ -17,19 +20,10 @@ impl CounterModel {
     }
 }
 
-impl ViewModel for CounterModel {
-    fn resolve(&self, name: &str) -> Option<Member> {
-        match name {
-            "value" => Some(Member::Property(Rc::new(self.value.clone()))),
-            "increment" => Some(Member::Command(self.increment.clone())),
-            _ => None,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::CounterModel;
+    use slate_ui::{Member, ViewModel};
     #[test]
     fn observable_counter_runs_without_a_window() {
         let model = CounterModel::new();

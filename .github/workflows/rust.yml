@@ -13,10 +13,10 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - name: Run all target tests
-      run: cargo test --locked --all-targets --verbose
+      run: cargo test --locked --all-targets --features derive,headless-test --verbose
     - name: Test public headless fixture without graphics
-      run: cargo test --locked --no-default-features --features headless-test --test headless_counter --verbose
+      run: cargo test --locked --no-default-features --features derive,headless-test --example retained_counter --test headless_counter --verbose
     - name: Check release without graphics or test support
-      run: cargo check --locked --release --no-default-features --lib --example retained_counter
+      run: cargo check --locked --release --no-default-features --lib --example counter
     - name: Check default release without test support
       run: cargo check --locked --release --lib

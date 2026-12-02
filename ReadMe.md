@@ -43,7 +43,7 @@ When Slate loads the view, it asks `CounterViewModel::resolve` for each name use
 | `{Binding value}` | An observable integer. The text block reads it on first display and again when it changes. |
 | `{Callback increment}` | A command. The button invokes it when clicked. |
 
-The two match arms in [view_model.rs](examples/counter/view_model.rs) make that lookup explicit. A future derive macro should be able to generate them.
+The two match arms in [view_model.rs](examples/counter/view_model.rs) make that lookup explicit. The [retained counter model](examples/retained_counter/model.rs) generates the same lookup with the opt-in `derive` feature.
 
 ### What happens when I click Increment?
 
@@ -123,13 +123,13 @@ For command-and-state logic that does not need SXML or layout, keep using ordina
 Run the consumer acceptance test with graphics disabled.
 
 ```powershell
-cargo test --locked --no-default-features --features headless-test --test headless_counter
+cargo test --locked --no-default-features --features derive,headless-test --example retained_counter --test headless_counter
 ```
 
 Check release builds with test support disabled.
 
 ```powershell
-cargo check --locked --release --no-default-features --lib --example retained_counter
+cargo check --locked --release --no-default-features --lib --example counter
 cargo check --locked --release --lib
 ```
 
@@ -184,13 +184,13 @@ panic boundaries.
 The headless public-consumer, parser and binding checks need no native renderer:
 
 ```powershell
-cargo test --locked --no-default-features --lib --example retained_counter
+cargo test --locked --no-default-features --features derive --lib --example retained_counter
 ```
 
 Run every locked Rust target, including the default desktop feature set, with:
 
 ```powershell
-cargo test --locked --all-targets
+cargo test --locked --all-targets --features derive,headless-test
 ```
 
 The optional native suite requires Windows with an unlocked visible desktop,

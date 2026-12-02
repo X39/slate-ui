@@ -47,7 +47,7 @@ def checked(value):
 
 
 def build_example():
-    result = subprocess.run(["cargo", "build", "--locked", "--example", "retained_counter",
+    result = subprocess.run(["cargo", "build", "--locked", "--features", "derive", "--example", "retained_counter",
                              "--message-format=json-render-diagnostics"],
                             cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True)
     for line in result.stdout.splitlines():
@@ -491,6 +491,6 @@ class RetainedCounterTest(unittest.TestCase):
 if __name__ == "__main__":
     if "--interactive-desktop" not in sys.argv:
         sys.exit("Desktop tests require --interactive-desktop and take control of the mouse. "
-                 "For unattended verification, run cargo test --locked --all-targets.")
+                 "For unattended verification, run cargo test --locked --all-targets --features derive,headless-test.")
     sys.argv.remove("--interactive-desktop")
     unittest.main()

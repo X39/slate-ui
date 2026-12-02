@@ -1627,7 +1627,18 @@ dependencies = [
  "log",
  "simple_logger",
  "skia-safe",
+ "slate-ui-derive",
  "winit",
+]
+
+[[package]]
+name = "slate-ui-derive"
+version = "0.1.0"
+dependencies = [
+ "proc-macro-crate",
+ "proc-macro2",
+ "quote",
+ "syn",
 ]
 
 [[package]]
