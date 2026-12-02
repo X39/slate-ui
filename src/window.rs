@@ -277,6 +277,9 @@ impl AppWindow {
         if self.window_width_px == 0 || self.window_height_px == 0 {
             return Ok(());
         }
+        if !self.host.has_root() {
+            return Ok(());
+        }
         let scale = self.scale_scope();
         if self.host.needs_layout() {
             self.layout_root();
@@ -436,6 +439,18 @@ mod tests {
         assert_eq!(counts.draw.get(), 2);
         assert_eq!(counts.present.get(), 2);
         assert_eq!(counts.drops.get(), 0);
+    }
+
+    #[test]
+    fn empty_window_does_not_start_or_present_a_frame() {
+        let counts = Rc::new(Counts::default());
+        let surface = Box::new(FakeSurface(counts.clone()));
+        let mut window = AppWindow::new(Some(surface.window_id()), Some(surface), 1);
+
+        window.draw_frame().unwrap();
+
+        assert_eq!(counts.draw.get(), 0);
+        assert_eq!(counts.present.get(), 0);
     }
 
     #[test]

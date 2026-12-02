@@ -9,6 +9,7 @@ pub mod mvvm;
 pub mod sxml;
 pub use mvvm::{Command, DisplayProperty, Member, Observable, Subscription, ViewModel};
 pub mod visuals;
+#[cfg(any(feature = "skia-gl", feature = "headless-test"))]
 mod view_host;
 
 #[cfg(feature = "headless-test")]

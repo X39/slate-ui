@@ -3,6 +3,7 @@ use crate::{Component, PointerEvent, Renderer, ScaleScope, Size};
 use std::{cell::Cell, rc::Rc, sync::Arc};
 
 struct MountObservers {
+    #[cfg_attr(not(feature = "skia-gl"), allow(dead_code))]
     identity: Arc<()>,
     dirty: Rc<Cell<bool>>,
     _subscriptions: Vec<crate::Subscription>,
@@ -23,6 +24,7 @@ impl ViewHost {
         Self { mounted: None }
     }
 
+    #[cfg(feature = "skia-gl")]
     pub(crate) fn mount(&mut self, root: Box<dyn Component>) {
         self.mounted = Some(Mount {
             observers: None,
@@ -59,6 +61,7 @@ impl ViewHost {
         });
     }
 
+    #[cfg(feature = "skia-gl")]
     pub(crate) fn binding_wake(&self, identity: &Arc<()>) -> bool {
         self.mounted
             .as_ref()
@@ -74,22 +77,26 @@ impl ViewHost {
             .is_some_and(|mount| mount.root.pointer(event))
     }
 
+    #[cfg(feature = "skia-gl")]
     pub(crate) fn cancel_pointer(&mut self) {
         if let Some(mount) = self.mounted.as_mut() {
             mount.root.pointer(PointerEvent::Cancel);
         }
     }
 
+    #[cfg(feature = "skia-gl")]
     pub(crate) fn detach_observers(&mut self) {
         if let Some(mount) = self.mounted.as_mut() {
             mount.observers = None;
         }
     }
 
+    #[cfg(feature = "skia-gl")]
     pub(crate) fn clear(&mut self) {
         self.mounted = None;
     }
 
+    #[cfg(feature = "skia-gl")]
     pub(crate) fn mark_dirty(&self) {
         if let Some(observers) = self
             .mounted
@@ -127,6 +134,11 @@ impl ViewHost {
         };
         mount.root.render(renderer, scale);
         true
+    }
+
+    #[cfg(feature = "skia-gl")]
+    pub(crate) fn has_root(&self) -> bool {
+        self.mounted.is_some()
     }
 }
 
@@ -396,7 +408,7 @@ mod headless {
 
     fn checked_pixels(logical: f32, scale_factor: f32, axis: &str) -> Result<usize, HeadlessError> {
         let pixels = (logical * scale_factor).round();
-        if !pixels.is_finite() || pixels < 1.0 || pixels > usize::MAX as f32 {
+        if !pixels.is_finite() || pixels < 1.0 || pixels >= usize::MAX as f32 {
             return Err(invalid_viewport(format!(
                 "{axis} resolves to an unsupported drawable size of {pixels} pixels"
             )));
@@ -406,6 +418,17 @@ mod headless {
 
     fn invalid_viewport(reason: String) -> HeadlessError {
         HeadlessError::InvalidViewport { reason }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn rounded_usize_limit_is_not_a_supported_drawable_size() {
+            let error = checked_pixels(usize::MAX as f32, 1.0, "width").unwrap_err();
+            assert!(error.to_string().contains("unsupported drawable size"));
+        }
     }
 }
 
