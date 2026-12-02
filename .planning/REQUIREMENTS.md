@@ -31,4 +31,17 @@
 
 ## Traceability
 
-Roadmap mapping is pending.
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| TEST-01 | Phase 5 | Pending |
+| TEST-02 | Phase 5 | Pending |
+| TEST-03 | Phase 5 | Pending |
+| MVVM-05 | Phase 6 | Pending |
+| SXML-04 | Phase 7 | Pending |
+| SXML-05 | Phase 7 | Pending |
+| SXML-06 | Phase 8 | Pending |
+| STYLE-01 | Phase 8 | Pending |
+| STYLE-02 | Phase 8 | Pending |
+| STYLE-03 | Phase 8 | Pending |
+
+All 10 requirements map to one phase each.

@@ -1,12 +1,33 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v0.2",
-  "phases": [],
+  "milestone": "v0.2 — Headless testing, code generation, and SXML styling",
+  "phases": [
+    {
+      "number": "5",
+      "name": "Headless UI Test Framework",
+      "status": "pending"
+    },
+    {
+      "number": "6",
+      "name": "View-Model Derive",
+      "status": "pending"
+    },
+    {
+      "number": "7",
+      "name": "Compiled and Runtime SXML",
+      "status": "pending"
+    },
+    {
+      "number": "8",
+      "name": "SXML Control Templates",
+      "status": "pending"
+    }
+  ],
   "next": {
-    "command": "$gsd-discuss-phase",
-    "label": "Discuss the first phase",
-    "reason": "Project initialized — plan your first phase"
+    "command": "$gsd-progress --next",
+    "label": "Advance to the next step (plan phase 5)",
+    "reason": "Phase 1 of 4 — needs a plan"
   },
-  "updated_at": "2026-12-02T14:20:15.640Z"
+  "updated_at": "2026-12-02T14:27:49.355Z"
 }
