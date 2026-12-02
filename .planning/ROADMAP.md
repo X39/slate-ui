@@ -8,7 +8,7 @@ An application author first mounts a Rust component using the library's public t
 
 - [x] **Phase 1: Retained Component Host** - Mount and retain a programmatic component tree through public layout and rendering contracts in a resilient desktop window. (completed 2026-12-01)
 - [x] **Phase 2: Static SXML View** - Load the sample's static component tree from validated SXML with actionable, non-destructive errors. (completed 2026-12-01)
-- [ ] **Phase 3: Bound Counter Interaction** - Bind typed Rust state and a command to the SXML counter without reparsing or remounting the view.
+- [x] **Phase 3: Bound Counter Interaction** - Bind typed Rust state and a command to the SXML counter without reparsing or remounting the view. (completed 2026-12-02)
 - [ ] **Phase 4: Consumer Example and Reliability** - Prove an external crate can follow the documented path and recover from supported failures without unwinding.
 
 ## Phase Details
@@ -69,14 +69,14 @@ Plans:
   3. One button activation invokes the bound command exactly once, and the resulting property change updates the visible text through the same binding.
   4. A missing property, missing command, or incompatible binding produces a diagnostic that names both the member and target in the view.
   5. A repeatable check shows that idle time starts no frames and a property change updates the retained view without reparsing the document or rebuilding its root, while recording the resulting layout or draw counts.
-**Plans**: 5 plans
+**Plans**: 5/5 plans complete
 **UI hint**: yes
 
-- [ ] 03-01-PLAN.md — Paint an observed SXML property through the retained host and exercise the public counter model.
-- [ ] 03-02-PLAN.md — Preserve active bindings on rejection and detach retired observations across the window lifecycle.
-- [ ] 03-03-PLAN.md — Mount the bound default counter with its responsive layout, button and located diagnostics.
-- [ ] 03-04-PLAN.md — Route real desktop input and cancel stale gestures.
-- [ ] 03-05-PLAN.md — Measure idle and update work and verify the actual Windows counter.
+- [x] 03-01-PLAN.md — Paint an observed SXML property through the retained host and exercise the public counter model.
+- [x] 03-02-PLAN.md — Preserve active bindings on rejection and detach retired observations across the window lifecycle.
+- [x] 03-03-PLAN.md — Mount the bound default counter with its responsive layout, button and located diagnostics.
+- [x] 03-04-PLAN.md — Route real desktop input and cancel stale gestures.
+- [x] 03-05-PLAN.md — Measure idle and update work and verify the actual Windows counter.
 
 ### Phase 4: Consumer Example and Reliability
 **Goal**: A Rust developer can consume Slate UI from outside the library, run and understand the counter example, and receive documented outcomes for recoverable failures.
@@ -97,5 +97,5 @@ Plans:
 |-------|----------------|--------|-----------|
 | 1. Retained Component Host | 4/4 | Complete    | 2026-12-01 |
 | 2. Static SXML View | 4/4 | Complete    | 2026-12-01 |
-| 3. Bound Counter Interaction | 0/5 | Planned | - |
+| 3. Bound Counter Interaction | 5/5 | Complete    | 2026-12-02 |
 | 4. Consumer Example and Reliability | 0/TBD | Not started | - |

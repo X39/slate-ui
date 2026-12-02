@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v0.1
 milestone_name: Working SXML example
-current_phase: 3
-current_phase_name: Bound Counter Interaction
-status: executing
-stopped_at: Phase 3 planned, ready for plan 03-01
-last_updated: "2026-12-01T18:25:49.305Z"
-last_activity: 2026-12-01
-last_activity_desc: Phase 3 planned in five executable plans
-state_head: b2872a64e7a00a8055873d4520a858892b9e73af
+current_phase: 4
+current_phase_name: Consumer Example and Reliability
+status: planning
+stopped_at: Phase 3 complete, ready to plan Phase 4
+last_updated: "2026-12-02T11:18:45.213Z"
+last_activity: 2026-12-02
+last_activity_desc: Phase 3 complete, transitioned to Phase 4
+state_head: b614a20751e16bc7381cee5cb2239a6140967ad2
 progress:
   total_phases: 4
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 13
-  completed_plans: 8
-  percent: 50
+  completed_plans: 13
+  percent: 75
 ---
 
 # Project State
@@ -25,16 +25,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-01)
 
 **Core value:** A Rust developer can describe a view in SXML, bind it to testable Rust state, and understand what went wrong when the view cannot be built or updated.
-**Current focus:** Phase 3 — Bound Counter Interaction
+**Current focus:** Phase 4 — Consumer Example and Reliability
 
 ## Current Position
 
-Phase: 3 (Bound Counter Interaction) — READY TO EXECUTE
-Plan: 0 of 5 complete
-Status: Ready to execute
-Last activity: 2026-12-01 — Phase 3 planned in five executable plans
+Phase: 4 — Consumer Example and Reliability
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-02 — Phase 3 complete, transitioned to Phase 4
 
-Progress: [█████░░░░░] 50%
+Progress: [████████░░] 75%
 
 ## Performance Metrics
 
@@ -74,7 +74,7 @@ None yet.
 
 ### Blockers/Concerns
 
-- Phase 3 will verify typed observation and mount-scoped subscription lifetimes against the retained counter.
+The prior desktop input blocker cleared. All 11 Windows cases and all 64 Rust tests passed after the constrained-button fix. Phase 4 awaits the consumer guide preference.
 
 ## Deferred Items
 
@@ -84,6 +84,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-01T18:25:49.305Z
-Stopped at: Phase 3 planned, ready for plan 03-01
-Resume file: .planning/phases/03-bound-counter-interaction/03-01-PLAN.md
+Last session: 2026-12-02
+Stopped at: Phase 3 complete, ready to plan Phase 4
+Resume file: .planning/AUTONOMOUS-RUN.md

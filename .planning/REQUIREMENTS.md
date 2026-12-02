@@ -23,16 +23,16 @@
 
 ### Model–view–view model
 
-- [ ] **MVVM-01**: A view-model author exposes a typed observable property and a command through public Rust contracts and can exercise both in a unit test with no UI or backend handles.
-- [ ] **MVVM-02**: SXML displays the initial bound property value and reflects a subsequent model-originated change without the application setting label text or remounting the view.
-- [ ] **MVVM-03**: One activation of the SXML button invokes its bound view-model command once. The resulting property change updates the visible text through the same binding.
-- [ ] **MVVM-04**: A missing property, missing command or incompatible binding produces a diagnostic that names the member and target in the view.
+- [x] **MVVM-01**: A view-model author exposes a typed observable property and a command through public Rust contracts and can exercise both in a unit test with no UI or backend handles.
+- [x] **MVVM-02**: SXML displays the initial bound property value and reflects a subsequent model-originated change without the application setting label text or remounting the view.
+- [x] **MVVM-03**: One activation of the SXML button invokes its bound view-model command once. The resulting property change updates the visible text through the same binding.
+- [x] **MVVM-04**: A missing property, missing command or incompatible binding produces a diagnostic that names the member and target in the view.
 
 ### First-use experience and reliability
 
 - [ ] **USE-01**: A developer can follow the repository's example instructions from the existing checkout, run the counter, and trace the SXML, public trait implementation and changing Rust value.
 - [ ] **REL-01**: Regression tests exercise invalid documents, binding failures, unavailable surfaces and stale window state on the supported path. Recoverable cases return the documented outcome without unwinding. Any remaining reachable panic assumption on that path has a recorded reason.
-- [ ] **PERF-01**: A repeatable check records layout or draw counts for the mounted example at idle and after a property change. Idling alone starts no new frames. A change updates the view without reparsing the document or rebuilding its root.
+- [x] **PERF-01**: A repeatable check records layout or draw counts for the mounted example at idle and after a property change. Idling alone starts no new frames. A change updates the view without reparsing the document or rebuilding its root.
 
 ## Later Milestones
 
@@ -56,12 +56,12 @@ Phase ownership is recorded here and in [the roadmap](ROADMAP.md).
 | SXML-01 | Phase 2 | Complete |
 | SXML-02 | Phase 2 | Complete |
 | SXML-03 | Phase 2 | Complete |
-| MVVM-01 | Phase 3 | Pending |
-| MVVM-02 | Phase 3 | Pending |
-| MVVM-03 | Phase 3 | Pending |
-| MVVM-04 | Phase 3 | Pending |
+| MVVM-01 | Phase 3 | Complete |
+| MVVM-02 | Phase 3 | Complete |
+| MVVM-03 | Phase 3 | Complete |
+| MVVM-04 | Phase 3 | Complete |
 | USE-01 | Phase 4 | Pending |
 | REL-01 | Phase 4 | Pending |
-| PERF-01 | Phase 3 | Pending |
+| PERF-01 | Phase 3 | Complete |
 
 *Defined 2026-12-01.*
