@@ -79,7 +79,7 @@ None yet.
 
 ### Blockers/Concerns
 
-The prior desktop input blocker cleared. All 11 Windows cases and all 64 Rust tests passed after the constrained-button fix. Phase 4 awaits the consumer guide preference.
+Phase 4 verification reports all four criteria met. Reader acceptance of the quickstart and recovery walkthrough remains open. The typo/repair behavior was already exercised. Automated work uses headless checks and the native suite requires explicit scheduling.
 
 ## Deferred Items
 

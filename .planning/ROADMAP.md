@@ -79,7 +79,7 @@ Plans:
 - [x] 03-05-PLAN.md — Measure idle and update work and verify the actual Windows counter.
 
 ### Phase 4: Consumer Example and Reliability
-**Goal**: A Rust developer can consume Slate UI from outside the library, run and understand the counter example, and receive documented outcomes for recoverable failures.
+**Goal**: As a Rust developer, I want to run the counter from outside the library and trace its public API calls, so that I can build on the example and diagnose recoverable failures.
 **Mode:** mvp
 **Depends on**: Phase 3
 **Requirements**: USE-01, REL-01

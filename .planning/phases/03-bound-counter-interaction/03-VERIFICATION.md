@@ -33,7 +33,7 @@ covered_files:
   - src/sxml/parser/tests.rs
   - src/window.rs
   - tests/e2e/retained_counter_windows.py
-covered_digest: "v4:sha256:27f8154a2e1cee03e6faeb24f60ed302d7d41d9b126d02005b7934949e2e8391"
+covered_digest: "v4:sha256:3d46791296b8e3e3bd3c68b7efbbbc62b590b47cf693cf1836bdf01ef036dfe8"
 behavior_unverified: 0
 overrides_applied: 0
 decision_coverage:
@@ -181,3 +181,7 @@ _Verifier: the agent (gsd-verifier)_
 ## Review fix verification
 
 After commit b614a20, all 51 library tests, 13 example tests, and 11 Windows desktop tests passed. The added recording-renderer test checks constrained pressed-button geometry.
+
+## Desktop harness follow-up
+
+Reviewed the test-only placement and opt-in changes in e471d96 and 768f743. The full 11-case Windows suite passed after positioning the window. The subsequent opt-in guard was verified without touching the desktop. Existing pixel and gesture assertions remain intact. One intermittent initial screenshot failure has an unconfirmed cause.
