@@ -26,10 +26,18 @@ impl Drop for Subscription {
     }
 }
 
-#[derive(Clone)]
 pub struct Observable<T> {
     value: Rc<RefCell<T>>,
     listeners: Listeners,
+}
+
+impl<T> Clone for Observable<T> {
+    fn clone(&self) -> Self {
+        Self {
+            value: self.value.clone(),
+            listeners: self.listeners.clone(),
+        }
+    }
 }
 
 impl<T> Observable<T> {
@@ -94,6 +102,29 @@ impl<T: Display + 'static> DisplayProperty for Observable<T> {
     }
 }
 
+#[doc(hidden)]
+pub trait OwnedProperty {
+    fn owned_property(&self) -> Rc<dyn DisplayProperty>;
+}
+
+impl<T: DisplayProperty + Clone + 'static> OwnedProperty for T {
+    fn owned_property(&self) -> Rc<dyn DisplayProperty> {
+        Rc::new(self.clone())
+    }
+}
+
+impl<T: DisplayProperty + 'static> OwnedProperty for Rc<T> {
+    fn owned_property(&self) -> Rc<dyn DisplayProperty> {
+        self.clone()
+    }
+}
+
+impl OwnedProperty for Rc<dyn DisplayProperty> {
+    fn owned_property(&self) -> Rc<dyn DisplayProperty> {
+        self.clone()
+    }
+}
+
 #[derive(Clone)]
 pub struct Command(Rc<dyn Fn()>);
 
@@ -121,6 +152,11 @@ mod tests {
     use std::cell::Cell;
 
     struct Value(i32, Option<Box<dyn FnOnce()>>);
+    impl Display for Value {
+        fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            Display::fmt(&self.0, formatter)
+        }
+    }
     impl PartialEq for Value {
         fn eq(&self, other: &Self) -> bool {
             self.0 == other.0
@@ -132,6 +168,22 @@ mod tests {
                 callback()
             }
         }
+    }
+
+    #[test]
+    fn owned_observable_shares_non_clone_values_and_listeners() {
+        let value = Observable::new(Value(1, None));
+        let property = value.owned_property();
+        let notifications = Rc::new(Cell::new(0));
+        let count = notifications.clone();
+        let _subscription = property.observe(Rc::new(move || count.set(count.get() + 1)));
+
+        assert_eq!(property.text(), "1");
+        assert!(value.set(Value(2, None)));
+        assert!(!value.set(Value(2, None)));
+        assert_eq!(value.text(), "2");
+        assert_eq!(property.text(), "2");
+        assert_eq!(notifications.get(), 1);
     }
 
     #[test]
