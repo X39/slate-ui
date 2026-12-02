@@ -26,7 +26,7 @@ Run the matching focused command after each task. Run the entire available graph
 | 06-02-01 | MVVM-05 | The graphics-free derived retained counter and public headless suites passed all 16 tests. The isolated `view_host::` suite passed six tests. The Python AST check verified native harness flags. | Passed |
 | 06-02-02 | MVVM-05 | `cargo check --locked --features derive --example retained_counter` compiled the documented desktop launch target. The feature-off test command passed the handwritten model and SXML checks. | Passed |
 | 06-03-01 | MVVM-05 | Three expansion diagnostic tests, four public graphics-free tests, and six doctests passed. | Passed |
-| 06-03-02 | MVVM-05 | The real renamed consumer passed. Both release configurations compiled and the separate Cargo trees established that the derive dependency is opt-in. The default-graphics all-targets command passed 83 tests. | Passed |
+| 06-03-02 | MVVM-05 | The real renamed consumer passed. Both release configurations compiled and the separate Cargo trees established that the derive dependency is opt-in. The default-graphics all-targets command passed 83 tests, and the default-feature library suite passed 54 tests. | Passed |
 
 ## Wave 0 Requirements
 
@@ -47,10 +47,10 @@ The acceptance criteria are automated. The native Windows suite requires separat
 - [x] The matrix covers the renamed consumer, graphics-free derive, and handwritten feature-off runtime.
 - [x] Recorded the results on 2026-12-03.
 
-## Validation Audit 2026-12-02
+## Validation Audit 2026-12-03
 
 | Metric | Count |
 |---|---|
-| Gaps found | 0 |
-| Resolved | 0 |
+| Gaps found | 1 |
+| Resolved | 1 |
 | Escalated | 0 |

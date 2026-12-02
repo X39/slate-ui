@@ -11,7 +11,7 @@
     {
       "number": "6",
       "name": "View-Model Derive",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "7",
@@ -26,8 +26,8 @@
   ],
   "next": {
     "command": "$gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 2 of 4 · 25% · executing"
+    "label": "Advance to the next step (plan phase 7)",
+    "reason": "Phase 3 of 4 — needs a plan"
   },
-  "updated_at": "2026-12-02T23:19:01.686Z"
+  "updated_at": "2026-12-02T23:34:49.765Z"
 }

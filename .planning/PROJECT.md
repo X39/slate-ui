@@ -18,12 +18,12 @@ The sample's `TextBlock`, `Button`, `{Binding my_property}` and `{Callback on_bu
 
 ### Active in v0.2
 
-- [ ] Generate view-model member lookup through a Rust derive.
 - [ ] Compile SXML into Rust construction code and preserve equivalent behavior when loading the same markup at runtime.
 - [ ] Replace the visual structure of a supported control through an SXML template while preserving its behavior.
 
 ### Validated in v0.2
 
+- [x] Rust authors can derive lookup for opted-in SXML properties and commands, including with a renamed Cargo dependency. The real retained counter uses the derive, and the handwritten counter works with derive disabled. See [Phase 6 verification](phases/06-view-model-derive/06-VERIFICATION.md).
 - [x] A Rust consumer can mount and drive the real retained SXML counter with graphics disabled, inspect recorded frames, and verify recovery from a rejected replacement. See [Phase 5 verification](phases/05-headless-ui-test-framework/05-VERIFICATION.md).
 
 ### Validated baseline
@@ -71,7 +71,8 @@ The [requirements](milestones/v0.1-REQUIREMENTS.md) define the evidence for each
 | Give usability, MVVM and panic resistance priority while tracking rendering work. | Project owner's stated priorities. | Confirmed |
 | Keep winit and Skia/OpenGL for the first visible example. | Both are wired into the prototype. Reusing them leaves the milestone focused on authoring. | Planning assumption |
 | Start with one-way observable properties and a command. | Together they cover both directions of interaction in the sample. Two-way editing can be evaluated with an editable control. | Planning assumption |
-| Plan an optional procedural derive macro to generate view-model member lookup. | The counter repeats each exposed field name and member kind in a handwritten resolve method. | Future authoring improvement |
+| Make the view-model derive opt-in and generate lookup for explicitly marked fields. | Phase 6 verifies the retained counter, compiler diagnostics and the handwritten runtime independently. | Confirmed |
+| Store resolved actions as `Rc<dyn Command>` and retain shared property state across observable clones. | Phase 6 verifies named commands, closures, shared subscriptions and handle identity. | Confirmed |
 | Resolve the exact binding syntax, child storage and notification mechanism as the example takes shape. | The sketches and commented samples show several possible APIs. | Open |
 | Share retained view behavior between the native window and the opt-in headless fixture. | Phase 5 verifies input and model updates through the real counter with graphics disabled. | Confirmed |
 | Advance at most one frame per explicit headless test step. | Tests can inspect each frame and verify that idle advances produce zero frames. | Confirmed |
@@ -90,4 +91,4 @@ The [requirements](milestones/v0.1-REQUIREMENTS.md) define the evidence for each
 
 At each phase boundary, move verified capabilities into the baseline, link the evidence, and update any decision that changed. At milestone review, use experience implementing and consuming the example to choose the next controls and MVVM features.
 
-*Updated 2026-12-02 after Phase 5.*
+*Updated 2026-12-03 after Phase 6.*

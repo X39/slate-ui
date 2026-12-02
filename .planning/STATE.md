@@ -2,37 +2,37 @@
 gsd_state_version: "1.0"
 milestone: v0.2
 milestone_name: Headless testing, code generation, and SXML styling
-current_phase: 06
-current_phase_name: View-Model Derive
-status: executing
-stopped_at: Phase 6 plans verified
-last_updated: "2026-12-02T23:19:01.560Z"
+current_phase: 7
+current_phase_name: Compiled and Runtime SXML
+status: planning
+stopped_at: Phase 06 complete, ready to plan Phase 7
+last_updated: "2026-12-02T23:34:49.533Z"
 last_activity: 2026-12-03
-last_activity_desc: Phase 06 execution started
-state_head: 8388fef25a1b4aa7d73ecf65646f58939754589a
+last_activity_desc: Phase 06 complete, transitioned to Phase 7
+state_head: 301a37faa62aba240dc1ad466e621bf829941cdf
 progress:
   total_phases: 4
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 4
-  completed_plans: 1
-  percent: 25
+  completed_plans: 4
+  percent: 50
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-02)
+See: .planning/PROJECT.md (updated 2026-12-03)
 
 **Core value:** A Rust developer can describe a view in SXML, bind it to testable Rust state, and understand what went wrong when the view cannot be built or updated.
-**Current focus:** Phase 06 — View-Model Derive
+**Current focus:** Phase 7 — Compiled and Runtime SXML
 
 ## Current Position
 
-Phase: 06 (View-Model Derive) — EXECUTING
-Plan: 1 of 3
-Status: Executing Phase 06
-Last activity: 2026-12-03 — Phase 06 execution started
+Phase: 7 — Compiled and Runtime SXML
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-03 — Phase 06 complete, transitioned to Phase 7
 
 
 ## Performance Metrics
@@ -72,6 +72,8 @@ Decisions are logged in PROJECT.md Key Decisions table. Current roadmap implicat
 - [Phase 04-consumer-example-and-reliability]: Record the observed Windows/MSVC nightly toolchain only as an environment example, not an MSRV or cross-platform support promise.
 - [Phase 05] The native window and opt-in headless fixture share retained mount, layout, rendering, and pointer dispatch.
 - [Phase 05] Headless tests advance up to one pending frame at a time and use recorded logical bounds for named pointer input.
+- [Phase 06] The optional derive exposes only marked fields and preserves exact SXML names in one property and command namespace.
+- [Phase 06] Owned command and property handles let both handwritten and derived models use the same retained SXML binding path.
 
 ### Pending Todos
 
@@ -89,10 +91,10 @@ No current blockers. Advisory debt from v0.1 is recorded in the [archived audit]
 
 ## Session Continuity
 
-Last session: 2026-12-02T23:02:50.955Z
-Stopped at: Phase 6 plans verified
-Resume file: .planning/phases/06-view-model-derive/06-01-PLAN.md
+Last session: 2026-12-03T00:34:32+01:00
+Stopped at: Phase 06 complete, ready to plan Phase 7
+Resume file: None
 
 ## Operator Next Steps
 
-- Execute Phase 6 with `$gsd-execute-phase 6`.
+- Discuss Phase 7 with `$gsd-discuss-phase 7`.
