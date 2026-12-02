@@ -12,6 +12,26 @@ use winit::window::WindowId;
 use std::rc::Rc;
 use std::sync::Arc;
 
+/// Open a desktop window for an SXML view and keep its view model alive until close.
+pub fn run_view(
+    source: &'static str,
+    sxml: &'static str,
+    model: impl crate::ViewModel + 'static,
+) -> Result<(), Box<dyn Error>> {
+    use crate::renderers::{SkiaRenderer, SkiaTextMetrics};
+    let controls = SlateContext::with_controls(Rc::new(SkiaTextMetrics::system()?));
+    let model = Rc::new(model);
+    let context = model.clone();
+    AppBuilder::new()
+        .on_resumed(move |app, events| {
+            let window = app.create_window(events)?;
+            app.load_and_mount_bound(window, &controls, source, sxml, context.as_ref())?;
+            Ok(())
+        })
+        .run(|events| Ok(SkiaRenderer::create(events)?))?;
+    Ok(())
+}
+
 #[derive(Clone, Debug)]
 pub struct BindingWake {
     window: WindowHandle,

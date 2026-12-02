@@ -79,7 +79,7 @@ None yet.
 
 ### Blockers/Concerns
 
-Phase 4 verification reports all four criteria met. Reader acceptance of the quickstart and recovery walkthrough remains open. The typo/repair behavior was already exercised. Automated work uses headless checks and the native suite requires explicit scheduling.
+Phase 4 verification reports all four criteria met. Reader review identified that the original counter taught custom rendering instead of MVVM. The revised quickstart uses an SXML-only view, framework controls, a plain model and a view model with an injected store. The retained_counter target remains the advanced host fixture. Earlier verification describes the previous guide; milestone acceptance remains open. The typo/repair behavior was already exercised. Automated work uses headless checks and the native suite requires explicit scheduling.
 
 ## Deferred Items
 

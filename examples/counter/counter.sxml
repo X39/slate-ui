@@ -1,0 +1,5 @@
+<StackPanel xmlns="http://slate-ui.dev/schema">
+    <TextBlock Text="Counter value"/>
+    <TextBlock Text="{Binding value}"/>
+    <Button Text="Increment" onClick="{Callback increment}"/>
+</StackPanel>

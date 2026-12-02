@@ -390,7 +390,7 @@ class RetainedCounterTest(unittest.TestCase):
         self.assertEqual(self.finish_bound(),"")
 
     def test_bound_replacement(self):
-        source=(ROOT/"examples/counter.sxml").read_text(encoding="utf-8")
+        source=(ROOT/"examples/retained_counter/bound_counter.sxml").read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as directory:
             path=Path(directory)/"replacement.sxml"
             swapped=source.replace('Text="Counter"', 'Text="value"',1).replace(
@@ -408,7 +408,7 @@ class RetainedCounterTest(unittest.TestCase):
             self.assertEqual(self.finish_bound(),"")
 
     def test_bound_replacement_diagnostic(self):
-        source=(ROOT/"examples/counter.sxml").read_text(encoding="utf-8")
+        source=(ROOT/"examples/retained_counter/bound_counter.sxml").read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as directory:
             path=Path(directory)/"bad-command.sxml"
             bad=source.replace("Callback increment","Callback incremnt")
@@ -427,7 +427,7 @@ class RetainedCounterTest(unittest.TestCase):
             self.assertEqual(error,f"{path}:8:{column}: onClick: unknown command 'incremnt' for Button.onClick. Check the command name against the view model.")
 
     def test_bound_initial_diagnostic(self):
-        source=(ROOT/"examples/counter.sxml").read_text(encoding="utf-8")
+        source=(ROOT/"examples/retained_counter/bound_counter.sxml").read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as directory:
             path=Path(directory)/"bad-value.sxml"
             bad=source.replace("Binding value","Binding increment")

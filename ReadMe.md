@@ -1,84 +1,54 @@
-# The Project
-slate-ui is a software library that aims to provide a proper
-solution for desktop graphical user interfaces built in `rust`.
+# Slate UI
 
-The current version is pre-alpha and not ready for any use.
+Slate UI is a pre-alpha Rust desktop UI framework. The counter example pairs a declarative SXML view with an observable Rust view model.
 
-## Run the retained counter
+## Run the MVVM counter
 
-From the repository root, build and run the checked-in consumer example with the
-locked dependency graph:
+From the checkout root on a desktop with the default Skia/OpenGL backend, run
 
 ```powershell
-cargo run --locked --example retained_counter
+cargo run --locked --example counter
 ```
 
-The verified environment is Windows on the `x86_64-pc-windows-msvc` toolchain;
-the run recorded for this guide used Rust and Cargo 1.93.0-nightly. That is an
-environment example, not a minimum Rust version or a broader platform support
-promise. The normal run needs Rust and an unlocked interactive desktop. Python
-and Pillow are needed only for the optional native verification suite below.
+The counter starts at **0**. Clicking **Increment** changes it to **1**. The complete view is [counter.sxml](examples/counter/counter.sxml).
 
-The window initially shows `0`. Activate **Increment counter** once and the same
-mounted window shows `1`. Close the window to end the process successfully.
+```xml
+<StackPanel xmlns="http://slate-ui.dev/schema">
+    <TextBlock Text="Counter value"/>
+    <TextBlock Text="{Binding value}"/>
+    <Button Text="Increment" onClick="{Callback increment}"/>
+</StackPanel>
+```
 
-## Trace the public consumer
+The default XML namespace selects Slate’s built-in controls. `StackPanel` arranges its children vertically in document order. `TextBlock.Text` accepts a literal or a one-way property binding. `Button.onClick` takes the name of a view-model command. The framework handles layout, painting and pointer input. This view needs only the SXML file.
 
-The example is a separate Cargo target that imports `slate_ui` through its public
-crate boundary. Its source flow is:
+### Where each piece lives
 
-1. [`examples/counter.sxml`](examples/counter.sxml) declares the displayed value
-   as `{Binding value}` and the button action as `{Callback increment}`.
-2. [`examples/retained_counter/view.rs`](examples/retained_counter/view.rs)
-   registers the `urn:slate-ui:counter` application namespace and implements the
-   public `Component` trait for the application-owned `CounterRoot`.
-3. [`examples/retained_counter/model.rs`](examples/retained_counter/model.rs)
-   implements `ViewModel`: `value` resolves to an `Observable<i32>` and
-   `increment` resolves to the command that changes it.
-4. [`examples/retained_counter.rs`](examples/retained_counter.rs) embeds the
-   document, builds that registry and model, and calls
-   `App::load_and_mount_bound`. The retained host subscribes to the observable;
-   notification schedules layout and repaint of the existing mount rather than
-   reparsing the document or replacing its root.
+| File | What an application author writes |
+| --- | --- |
+| [counter.sxml](examples/counter/counter.sxml) | The view. XML elements describe controls, and attributes supply text and bindings. |
+| [model.rs](examples/counter/model.rs) | The domain model. `Counter` holds an integer and owns the rule for incrementing it. It is ordinary Rust. |
+| [view_model.rs](examples/counter/view_model.rs) | The binding surface. `CounterViewModel` exposes the observable `value` and the `increment` command under the names used in SXML. |
+| [store.rs](examples/counter/store.rs) | An example service that loads and saves a `Counter`. The desktop app uses an in-memory implementation. |
+| [main.rs](examples/counter/main.rs) | Startup. Rust passes the store to the view-model constructor, embeds the SXML with `include_str!`, and opens it with `run_view`. |
 
-### Diagnose, repair and rerun a binding typo
+These Rust filenames organize the example. Cargo uses `main.rs` as its entry point, Rust module declarations locate the other files, and `include_str!` names the view explicitly. Slate has no filename-pairing convention or required Rust code-behind.
 
-This PowerShell exercise modifies only a temporary copy. It never edits the
-canonical `examples/counter.sxml`:
+### Follow one click
+
+At startup the view model reads the initial value from the injected store. On a click, the button invokes `increment`. The command loads the model, calls its increment method, saves the result, and publishes the new value through `Observable::set`. The mounted view observes the change and reads the new value for its text binding. Neither the model nor the command needs a reference to a control.
+
+Constructor injection also makes the view model easy to test. The [example tests](examples/counter/tests.rs) supply a store seeded at 41, invoke the command, and check that the store contains 42 and the observer received one notification. A second test mounts the real SXML in memory and checks the text before and after a logical click. Run these checks without a desktop or graphics backend using
 
 ```powershell
-$source = (Resolve-Path examples/counter.sxml).Path
-$copy = Join-Path ([IO.Path]::GetTempPath()) ("slate-counter-{0}.sxml" -f [guid]::NewGuid())
-$utf8 = [Text.UTF8Encoding]::new($false)
-Copy-Item -LiteralPath $source -Destination $copy
-
-try {
-    $xml = [IO.File]::ReadAllText($copy)
-    [IO.File]::WriteAllText(
-        $copy,
-        $xml.Replace('{Callback increment}', '{Callback incremnt}'),
-        $utf8
-    )
-    cargo run --locked --example retained_counter -- --initial $copy
-
-    $xml = [IO.File]::ReadAllText($copy)
-    [IO.File]::WriteAllText(
-        $copy,
-        $xml.Replace('{Callback incremnt}', '{Callback increment}'),
-        $utf8
-    )
-    cargo run --locked --example retained_counter -- --initial $copy
-} finally {
-    Remove-Item -LiteralPath $copy -ErrorAction SilentlyContinue
-}
+cargo test --locked --no-default-features --example counter
 ```
 
-The first run exits nonzero and reports the temporary source at line 8, column
-38, the `onClick` member, unknown command `incremnt`, target `Button.onClick`,
-and the correction `Check the command name against the view model.` After the
-replacement restores `increment`, the second run opens the working counter;
-activate the button to see `0` become `1`, then close the window. The `finally`
-block removes the copy in both cases.
+To explore a binding error without opening a window, change `{Callback increment}` in the view to `{Callback incremnt}` and rerun the same tests. The SXML test reports the unknown command and its target, `Button.onClick`. Restore `increment` and the test passes again.
+
+### Advanced component and lifecycle example
+
+The separate [retained_counter](examples/retained_counter.rs) target exercises the public custom-component API, native lifecycle, and SXML replacement. Its [handwritten components](examples/retained_counter/view.rs) implement layout and rendering for those framework regressions. The following reliability reference describes that target’s lifecycle and error handling.
 
 ## Supported failures and postconditions
 

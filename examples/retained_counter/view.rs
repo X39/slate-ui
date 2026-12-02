@@ -288,7 +288,7 @@ pub(super) struct CounterRoot {
     panel: Panel,
 }
 
-pub(super) const COUNTER_DOCUMENT: &str = include_str!("../counter.sxml");
+pub(super) const COUNTER_DOCUMENT: &str = include_str!("bound_counter.sxml");
 const APP_NAMESPACE: &str = "urn:slate-ui:counter";
 
 impl CounterRoot {

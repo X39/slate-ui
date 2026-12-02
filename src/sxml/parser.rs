@@ -247,6 +247,7 @@ impl Default for SlateContext {
             components: BTreeMap::new(),
         };
         ScrollBar::register(&mut registry);
+        crate::components::StackPanel::register(&mut registry);
         registry
     }
 }
@@ -254,6 +255,14 @@ impl Default for SlateContext {
 impl SlateContext {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Standard SXML controls with the text metrics of the active renderer.
+    pub fn with_controls(metrics: std::rc::Rc<dyn crate::components::TextMetrics>) -> Self {
+        let mut context = Self::new();
+        crate::components::TextBlock::register(&mut context, metrics.clone());
+        crate::components::Button::register(&mut context, metrics);
+        context
     }
 
     pub fn register_factory<F>(&mut self, namespace: &str, name: &str, factory: F)
