@@ -3,20 +3,19 @@ gsd_state_version: "1.0"
 milestone: v0.1
 milestone_name: Working SXML example
 current_phase: 4
-current_phase_name: Consumer Example and Reliability
-current_plan: 1
-status: verifying
-stopped_at: Completed 04-01-PLAN.md
-last_updated: "2026-12-02T11:50:21.531Z"
+current_plan: Not started
+status: completed
+stopped_at: Phase 4 complete — all phases complete
+last_updated: "2026-12-02T13:54:46.121Z"
 last_activity: 2026-12-02
-last_activity_desc: Completed Phase 4 plan 01; ready for verification
-state_head: fe126a6ce4fb9c596560f9901700839a8878bd42
+last_activity_desc: Phase 4 complete
+state_head: a7611f594ffc3e8ba1095fba62fec4c9cf90edac
 progress:
   total_phases: 4
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 14
   completed_plans: 14
-  percent: 75
+  percent: 100
 ---
 
 # Project State
@@ -30,13 +29,13 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 
 ## Current Position
 
-Phase: 4 — Consumer Example and Reliability
-Current Plan: 1
+Phase: 4
+Current Plan: Not started
 Total Plans in Phase: 1
-Status: Phase complete — ready for verification
-Last activity: 2026-12-02 — Completed plan 04-01; ready for Phase 4 verification
+Status: All phases complete
+Last activity: 2026-12-02 — Phase 4 complete
 
-Progress: [████████░░] 75%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -79,7 +78,7 @@ None yet.
 
 ### Blockers/Concerns
 
-Phase 4 verification reports all four criteria met. Reader review identified that the original counter taught custom rendering instead of MVVM. The revised quickstart uses an SXML-only view, framework controls, a plain model and a view model with an injected store. The retained_counter target remains the advanced host fixture. Earlier verification describes the previous guide; milestone acceptance remains open. The typo/repair behavior was already exercised. Automated work uses headless checks and the native suite requires explicit scheduling.
+The owner approved the revised counter sample. All four phases passed. Milestone audit found advisory debt; archival awaits the audit disposition. See v0.1-MILESTONE-AUDIT.md.
 
 ## Deferred Items
 
@@ -90,5 +89,5 @@ Phase 4 verification reports all four criteria met. Reader review identified tha
 ## Session Continuity
 
 Last session: 2026-12-02T11:49:51.880Z
-Stopped at: Completed 04-01-PLAN.md
+Stopped at: Phase 4 complete — all phases complete
 Resume file: None

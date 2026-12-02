@@ -3,37 +3,8 @@ phase: 03-bound-counter-interaction
 verified: 2026-12-02T10:58:40Z
 status: passed
 score: 16/16 must-haves verified
-covered_files:
-  - .planning/phases/03-bound-counter-interaction/03-01-PLAN.md
-  - .planning/phases/03-bound-counter-interaction/03-01-SUMMARY.md
-  - .planning/phases/03-bound-counter-interaction/03-02-PLAN.md
-  - .planning/phases/03-bound-counter-interaction/03-02-SUMMARY.md
-  - .planning/phases/03-bound-counter-interaction/03-03-PLAN.md
-  - .planning/phases/03-bound-counter-interaction/03-03-SUMMARY.md
-  - .planning/phases/03-bound-counter-interaction/03-04-PLAN.md
-  - .planning/phases/03-bound-counter-interaction/03-04-SUMMARY.md
-  - .planning/phases/03-bound-counter-interaction/03-05-PLAN.md
-  - .planning/phases/03-bound-counter-interaction/03-05-SUMMARY.md
-  - examples/counter.sxml
-  - examples/retained_counter.rs
-  - examples/retained_counter/model.rs
-  - examples/retained_counter/static_counter.sxml
-  - examples/retained_counter/view.rs
-  - src/abstraction.rs
-  - src/application.rs
-  - src/application/binding_tests.rs
-  - src/application/replacement_tests.rs
-  - src/application/work_counts.rs
-  - src/components.rs
-  - src/components/button.rs
-  - src/components/text_block.rs
-  - src/lib.rs
-  - src/mvvm.rs
-  - src/sxml/parser.rs
-  - src/sxml/parser/tests.rs
-  - src/window.rs
-  - tests/e2e/retained_counter_windows.py
-covered_digest: "v4:sha256:3d46791296b8e3e3bd3c68b7efbbbc62b590b47cf693cf1836bdf01ef036dfe8"
+covered_files: [".planning/phases/03-bound-counter-interaction/03-01-PLAN.md", ".planning/phases/03-bound-counter-interaction/03-01-SUMMARY.md", ".planning/phases/03-bound-counter-interaction/03-02-PLAN.md", ".planning/phases/03-bound-counter-interaction/03-02-SUMMARY.md", ".planning/phases/03-bound-counter-interaction/03-03-PLAN.md", ".planning/phases/03-bound-counter-interaction/03-03-SUMMARY.md", ".planning/phases/03-bound-counter-interaction/03-04-PLAN.md", ".planning/phases/03-bound-counter-interaction/03-04-SUMMARY.md", ".planning/phases/03-bound-counter-interaction/03-05-PLAN.md", ".planning/phases/03-bound-counter-interaction/03-05-SUMMARY.md", "examples/retained_counter.rs", "examples/retained_counter/bound_counter.sxml", "examples/retained_counter/model.rs", "examples/retained_counter/static_counter.sxml", "examples/retained_counter/view.rs", "src/abstraction.rs", "src/application.rs", "src/application/binding_tests.rs", "src/application/replacement_tests.rs", "src/application/work_counts.rs", "src/components.rs", "src/components/button.rs", "src/components/text_block.rs", "src/lib.rs", "src/mvvm.rs", "src/sxml/parser.rs", "src/sxml/parser/tests.rs", "src/window.rs", "tests/e2e/retained_counter_windows.py"]
+covered_digest: "v4:sha256:e6085d8c348cb08140ad3122183a9623309d7c426ed6cb96c60fdea5e85a10b6"
 behavior_unverified: 0
 overrides_applied: 0
 decision_coverage:
@@ -185,3 +156,7 @@ After commit b614a20, all 51 library tests, 13 example tests, and 11 Windows des
 ## Desktop harness follow-up
 
 Reviewed the test-only placement and opt-in changes in e471d96 and 768f743. The full 11-case Windows suite passed after positioning the window. The subsequent opt-in guard was verified without touching the desktop. Existing pixel and gesture assertions remain intact. One intermittent initial screenshot failure has an unconfirmed cause.
+
+## Acceptance regression check
+
+Reviewed the additive control registry and desktop runner changes. The custom-component fixture now embeds examples/retained_counter/bound_counter.sxml. The accepted example lives under examples/counter. The locked all-target run passed all 67 tests, including earlier host and fixture regressions. Native evidence above is historical.

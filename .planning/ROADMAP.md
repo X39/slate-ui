@@ -9,7 +9,7 @@ An application author first mounts a Rust component using the library's public t
 - [x] **Phase 1: Retained Component Host** - Mount and retain a programmatic component tree through public layout and rendering contracts in a resilient desktop window. (completed 2026-12-01)
 - [x] **Phase 2: Static SXML View** - Load the sample's static component tree from validated SXML with actionable, non-destructive errors. (completed 2026-12-01)
 - [x] **Phase 3: Bound Counter Interaction** - Bind typed Rust state and a command to the SXML counter without reparsing or remounting the view. (completed 2026-12-02)
-- [ ] **Phase 4: Consumer Example and Reliability** - Prove an external crate can follow the documented path and recover from supported failures without unwinding.
+- [x] **Phase 4: Consumer Example and Reliability** - Prove an external crate can follow the documented path and recover from supported failures without unwinding. (completed 2026-12-02)
 
 ## Phase Details
 
@@ -88,7 +88,7 @@ Plans:
   2. A developer can follow the repository instructions from the existing checkout, run the counter, and trace the SXML declaration, public trait implementation, command, and changing Rust value.
   3. Regression checks cover invalid documents, binding failures, unavailable surfaces, and stale window state on the supported example path, with recoverable cases returning documented outcomes without unwinding.
   4. Any remaining reachable panic assumption on the supported path is recorded with its boundary and reason so a consumer can distinguish it from a recoverable failure.
-**Plans**: 1/1 plans executed
+**Plans**: 1/1 plans complete
 **UI hint**: yes
 
 Plans:
@@ -102,4 +102,4 @@ Plans:
 | 1. Retained Component Host | 4/4 | Complete    | 2026-12-01 |
 | 2. Static SXML View | 4/4 | Complete    | 2026-12-01 |
 | 3. Bound Counter Interaction | 5/5 | Complete    | 2026-12-02 |
-| 4. Consumer Example and Reliability | 1/1 | In Progress | - |
+| 4. Consumer Example and Reliability | 1/1 | Complete    | 2026-12-02 |

@@ -21,13 +21,13 @@
     {
       "number": "4",
       "name": "Consumer Example and Reliability",
-      "status": "in_progress"
+      "status": "complete"
     }
   ],
   "next": {
-    "command": "$gsd-progress --next",
-    "label": "Advance to the next step (verify)",
-    "reason": "Phase 4 of 4 · 75% · ready to verify"
+    "command": "$gsd-new-milestone",
+    "label": "Start a new milestone",
+    "reason": "All phases complete — start a new milestone"
   },
-  "updated_at": "2026-12-02T11:50:21.720Z"
+  "updated_at": "2026-12-02T13:54:46.320Z"
 }

@@ -3,8 +3,8 @@ phase: 01-retained-component-host
 verified: 2026-12-02T10:58:26Z
 status: passed
 score: 14/14 must-haves verified
-covered_files: [".github/workflows/rust.yml",".planning/phases/01-retained-component-host/01-01-PLAN.md",".planning/phases/01-retained-component-host/01-01-SUMMARY.md",".planning/phases/01-retained-component-host/01-02-PLAN.md",".planning/phases/01-retained-component-host/01-02-SUMMARY.md",".planning/phases/01-retained-component-host/01-03-PLAN.md",".planning/phases/01-retained-component-host/01-03-SUMMARY.md",".planning/phases/01-retained-component-host/01-04-PLAN.md",".planning/phases/01-retained-component-host/01-04-SUMMARY.md","Cargo.lock","Cargo.toml","examples/retained_counter.rs","src/abstraction.rs","src/application.rs","src/components/scrollbar.rs","src/lib.rs","src/renderers/skia/renderer.rs","src/sxml/parser.rs","src/window.rs","tests/e2e/retained_counter_windows.py"]
-covered_digest: "v4:sha256:cb8462cd7840fcdffb04a0c4b80a98f1afa0310926b0990477161bc36182b6fd"
+covered_files: [".github/workflows/rust.yml", ".planning/phases/01-retained-component-host/01-01-PLAN.md", ".planning/phases/01-retained-component-host/01-01-SUMMARY.md", ".planning/phases/01-retained-component-host/01-02-PLAN.md", ".planning/phases/01-retained-component-host/01-02-SUMMARY.md", ".planning/phases/01-retained-component-host/01-03-PLAN.md", ".planning/phases/01-retained-component-host/01-03-SUMMARY.md", ".planning/phases/01-retained-component-host/01-04-PLAN.md", ".planning/phases/01-retained-component-host/01-04-SUMMARY.md", "Cargo.lock", "Cargo.toml", "examples/retained_counter.rs", "src/abstraction.rs", "src/application.rs", "src/components/scrollbar.rs", "src/lib.rs", "src/renderers/skia/renderer.rs", "src/sxml/parser.rs", "src/window.rs", "tests/e2e/retained_counter_windows.py"]
+covered_digest: "v4:sha256:0a8a76230215b13d7c3f5324b8eeedc1d544d6f0979c8e69e7d12985feea6e28"
 behavior_unverified: 0
 overrides_applied: 0
 decision_coverage: {honored: 1, total: 1, not_honored: []}
@@ -149,3 +149,7 @@ _Verifier: the agent (gsd-verifier)_
 ## Desktop harness follow-up
 
 Reviewed the test-only placement and opt-in changes in e471d96 and 768f743. The full 11-case Windows suite passed after positioning the window. The subsequent opt-in guard was verified without touching the desktop. Existing pixel and gesture assertions remain intact. One intermittent initial screenshot failure has an unconfirmed cause.
+
+## Acceptance regression check
+
+Reviewed the additive control registry and desktop runner changes. The custom-component fixture now embeds examples/retained_counter/bound_counter.sxml. The accepted example lives under examples/counter. The locked all-target run passed all 67 tests, including earlier host and fixture regressions. Native evidence above is historical.

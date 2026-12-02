@@ -3,8 +3,8 @@ phase: 02-static-sxml-view
 verified: 2026-12-02T11:00:18Z
 status: passed
 score: 13/14 must-haves verified
-covered_files: [".planning/phases/02-static-sxml-view/02-01-PLAN.md",".planning/phases/02-static-sxml-view/02-01-SUMMARY.md",".planning/phases/02-static-sxml-view/02-02-PLAN.md",".planning/phases/02-static-sxml-view/02-02-SUMMARY.md",".planning/phases/02-static-sxml-view/02-03-PLAN.md",".planning/phases/02-static-sxml-view/02-03-SUMMARY.md",".planning/phases/02-static-sxml-view/02-04-PLAN.md",".planning/phases/02-static-sxml-view/02-04-SUMMARY.md","examples/counter.sxml","examples/retained_counter.rs","examples/retained_counter/caption.rs","examples/retained_counter/static_counter.sxml","examples/retained_counter/view.rs","src/abstraction.rs","src/application.rs","src/application/replacement_tests.rs","src/components.rs","src/components/text_block.rs","src/renderers/skia/renderer.rs","src/samples/MyWindow.sxml","src/sxml/parser.rs","src/sxml/parser/syntax.rs","src/sxml/parser/tests.rs","src/window.rs","tests/e2e/retained_counter_windows.py"]
-covered_digest: "v4:sha256:2d5e42ab6f22b29cf9ccaa3d3417559a022ed34b00345a46f066ac41c11469d8"
+covered_files: [".planning/phases/02-static-sxml-view/02-01-PLAN.md", ".planning/phases/02-static-sxml-view/02-01-SUMMARY.md", ".planning/phases/02-static-sxml-view/02-02-PLAN.md", ".planning/phases/02-static-sxml-view/02-02-SUMMARY.md", ".planning/phases/02-static-sxml-view/02-03-PLAN.md", ".planning/phases/02-static-sxml-view/02-03-SUMMARY.md", ".planning/phases/02-static-sxml-view/02-04-PLAN.md", ".planning/phases/02-static-sxml-view/02-04-SUMMARY.md", "examples/retained_counter.rs", "examples/retained_counter/bound_counter.sxml", "examples/retained_counter/caption.rs", "examples/retained_counter/static_counter.sxml", "examples/retained_counter/view.rs", "src/abstraction.rs", "src/application.rs", "src/application/replacement_tests.rs", "src/components.rs", "src/components/text_block.rs", "src/renderers/skia/renderer.rs", "src/samples/MyWindow.sxml", "src/sxml/parser.rs", "src/sxml/parser/syntax.rs", "src/sxml/parser/tests.rs", "src/window.rs", "tests/e2e/retained_counter_windows.py"]
+covered_digest: "v4:sha256:99201035fbe344676c5974dbfefd7e465de71c2fda0735823073992bfded9033"
 behavior_unverified: 0
 overrides_applied: 0
 decision_coverage:
@@ -169,3 +169,7 @@ _Verifier: the agent (gsd-verifier)_
 ## Desktop harness follow-up
 
 Reviewed the test-only placement and opt-in changes in e471d96 and 768f743. The full 11-case Windows suite passed after positioning the window. The subsequent opt-in guard was verified without touching the desktop. Existing pixel and gesture assertions remain intact. One intermittent initial screenshot failure has an unconfirmed cause.
+
+## Acceptance regression check
+
+Reviewed the additive control registry and desktop runner changes. The custom-component fixture now embeds examples/retained_counter/bound_counter.sxml. The accepted example lives under examples/counter. The locked all-target run passed all 67 tests, including earlier host and fixture regressions. Native evidence above is historical.
