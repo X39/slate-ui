@@ -226,9 +226,16 @@ class RetainedCounterTest(unittest.TestCase):
             self.process.stderr.close()
         self.addCleanup(cleanup)
         self.hwnd = self.eventually(self.locate)
+        # The pixel oracle reads the composited desktop. Keep the entire client on
+        # the primary work area even when Windows cascades successive test windows.
+        work_area, outer = W.RECT(), W.RECT()
+        checked(api("SystemParametersInfoW", W.BOOL, W.UINT, W.UINT, C.POINTER(W.RECT),
+                    W.UINT)(0x0030, 0, C.byref(work_area), 0))  # SPI_GETWORKAREA
+        checked(rect(self.hwnd, C.byref(outer)))
+        left = work_area.left + max(0, (work_area.right-work_area.left-(outer.right-outer.left))//2)
+        top = work_area.top + max(0, (work_area.bottom-work_area.top-(outer.bottom-outer.top))//2)
+        checked(position(self.hwnd, -1, left, top, 0, 0, 0x11))  # TOPMOST, NOSIZE, NOACTIVATE
         self.scale = checked(dpi(self.hwnd))/96
-        # Keep the test window visible without activating an unrelated application.
-        checked(position(self.hwnd, -1, 0, 0, 0, 0, 0x13))
 
     def lifecycle(self, args=(), portrait_words=("Counter","value"), rejection=None):
         self.launch(("--initial", self.static_path, *args))
