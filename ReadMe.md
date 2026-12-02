@@ -10,6 +10,12 @@ From the checkout root on a desktop with the default Skia/OpenGL backend, run
 cargo run --locked --features derive --example retained_counter
 ```
 
+The default startup uses Rust generated from the counter's SXML during the Cargo build. Edit the SXML and rebuild to change the compiled view. To read and parse the same document when the app starts, supply it explicitly.
+
+```powershell
+cargo run --locked --features derive --example retained_counter -- --initial examples/retained_counter/bound_counter.sxml
+```
+
 The counter starts at **0**. Clicking **Increment counter** changes it to **1**. These are the binding and callback lines in the complete view. [bound_counter.sxml](examples/retained_counter/bound_counter.sxml)
 
 ```xml
@@ -129,6 +135,38 @@ To explore a binding error without opening a window, change `{Callback increment
 ### Advanced component and lifecycle example
 
 The separate [retained_counter](examples/retained_counter.rs) target exercises the public custom-component API, native lifecycle, and SXML replacement. Its [handwritten components](examples/retained_counter/view.rs) implement layout and rendering for those framework regressions. The following reliability reference describes that target’s lifecycle and error handling.
+
+## Compile a view in your own Cargo package
+
+Add `slate-ui-sxml` with its `build` feature to your build dependencies. For a local checkout beside your package, use
+
+```toml
+[build-dependencies]
+slate-ui-sxml = { path = "../slate-ui/slate-ui-sxml", features = ["build"] }
+```
+
+In `build.rs`, compile your SXML into Cargo's output directory.
+
+```rust
+fn main() {
+    let out_dir = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+    if let Err(error) = slate_ui_sxml::compile("ui/main.sxml", out_dir.join("main_view.rs")) {
+        eprintln!("{error}");
+        std::process::exit(1);
+    }
+}
+```
+
+Include the generated expression in your application.
+
+```rust
+const MAIN_VIEW: slate_ui::sxml::CompiledDocument =
+    include!(concat!(env!("OUT_DIR"), "/main_view.rs"));
+```
+
+With your usual component registry and view model, call `registry.load_compiled_bound(MAIN_VIEW, &model)?` and pass the result to `app.mount_bound(handle, view)?`. For an unbound view, use `registry.load_compiled(MAIN_VIEW)?`. If you renamed the runtime dependency, bring it into scope as `slate_ui` in the module that includes the generated expression.
+
+The compiler checks XML syntax and namespaces at build time. Component factories and model bindings are checked when the view is constructed, using locations from the source SXML. Runtime loading uses the same factories through `SlateContext::load` and `SlateContext::load_bound`.
 
 ## Test a retained SXML view without graphics
 

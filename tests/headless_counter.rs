@@ -12,7 +12,7 @@ use slate_ui::{
     Renderer, ScaleScope, Size,
 };
 use std::rc::Rc;
-use view::{counter_context, logical_size, COUNTER_DOCUMENT};
+use view::{counter_context, logical_size, COMPILED_COUNTER, COUNTER_DOCUMENT};
 
 struct FixedMetrics;
 
@@ -24,6 +24,107 @@ impl TextMetrics for FixedMetrics {
     fn baseline(&self, _: ScaleScope) -> f32 {
         12.0
     }
+}
+
+#[test]
+fn compiled_and_runtime_counters_render_and_respond_identically() {
+    let registry = counter_context(Rc::new(FixedMetrics));
+    let compiled_model = CounterModel::new();
+    let runtime_model = CounterModel::new();
+    let viewport = Size::new_units(480.0, 320.0);
+    let compiled_view = registry
+        .load_compiled_bound(COMPILED_COUNTER, &compiled_model)
+        .unwrap();
+    let mut compiled = HeadlessFixture::mount_bound(compiled_view, viewport, 1.0).unwrap();
+    let mut runtime = HeadlessFixture::mount(
+        &registry,
+        "bound_counter.sxml",
+        COUNTER_DOCUMENT,
+        &runtime_model,
+        viewport,
+        1.0,
+    )
+    .unwrap();
+
+    let mut snapshots = Vec::new();
+    for (fixture, model) in [
+        (&mut compiled, &compiled_model),
+        (&mut runtime, &runtime_model),
+    ] {
+        assert_eq!(fixture.advance().unwrap(), 1);
+        fixture.latest_frame().unwrap().assert_text("0").unwrap();
+        let mut frames = vec![fixture.latest_frame().unwrap().clone()];
+        assert_eq!(fixture.advance().unwrap(), 0);
+
+        let bounds = frames[0].named_bounds("increment").unwrap();
+        let x = bounds.x + bounds.width / 2.0;
+        let y = bounds.y + bounds.height / 2.0;
+        fixture.pointer(PointerEvent::PrimaryDown(x, y));
+        assert_eq!(fixture.advance().unwrap(), 1);
+        frames.push(fixture.latest_frame().unwrap().clone());
+        fixture.pointer(PointerEvent::Cancel);
+        fixture.pointer(PointerEvent::PrimaryUp(x, y));
+        assert_eq!(model.value.get(), 0);
+        assert_eq!(fixture.advance().unwrap(), 1);
+        frames.push(fixture.latest_frame().unwrap().clone());
+
+        fixture.click("increment").unwrap();
+        assert_eq!(model.value.get(), 1);
+        assert_eq!(fixture.advance().unwrap(), 1);
+        fixture.latest_frame().unwrap().assert_text("1").unwrap();
+        frames.push(fixture.latest_frame().unwrap().clone());
+
+        model.value.set(40);
+        assert_eq!(fixture.advance().unwrap(), 1);
+        fixture.latest_frame().unwrap().assert_text("40").unwrap();
+        frames.push(fixture.latest_frame().unwrap().clone());
+        assert_eq!(fixture.advance().unwrap(), 0);
+        snapshots.push(frames);
+    }
+    assert_eq!(snapshots[0], snapshots[1]);
+
+    let invalid = COUNTER_DOCUMENT.replace("</app:CounterView>", "</app:Wrong>");
+    let error = compiled
+        .replace_bound(&registry, "invalid.sxml", &invalid, &compiled_model)
+        .unwrap_err();
+    assert_eq!(
+        (error.source_name.as_str(), error.line, error.column),
+        ("invalid.sxml", 9, 3)
+    );
+    assert_eq!(error.construct, "app:Wrong");
+    assert_eq!(compiled.latest_frame(), runtime.latest_frame());
+    compiled.click("increment").unwrap();
+    assert_eq!(compiled_model.value.get(), 41);
+    assert_eq!(compiled.advance().unwrap(), 1);
+    compiled.latest_frame().unwrap().assert_text("41").unwrap();
+}
+
+#[test]
+fn compiled_binding_errors_retain_original_source_location() {
+    struct EmptyModel;
+    impl slate_ui::ViewModel for EmptyModel {
+        fn resolve(&self, _: &str) -> Option<slate_ui::Member> {
+            None
+        }
+    }
+
+    let registry = counter_context(Rc::new(FixedMetrics));
+    let compiled = registry
+        .load_compiled_bound(COMPILED_COUNTER, &EmptyModel)
+        .err()
+        .unwrap();
+    let runtime = registry
+        .load_bound("bound_counter.sxml", COUNTER_DOCUMENT, &EmptyModel)
+        .err()
+        .unwrap();
+    assert!(compiled.source_name.ends_with("bound_counter.sxml"));
+    assert_eq!(
+        (compiled.line, compiled.column),
+        (runtime.line, runtime.column)
+    );
+    assert_eq!(compiled.construct, runtime.construct);
+    assert_eq!(compiled.reason, runtime.reason);
+    assert!(compiled.reason.contains("unknown property 'value'"));
 }
 
 #[test]

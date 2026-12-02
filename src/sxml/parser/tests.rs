@@ -16,6 +16,30 @@ fn constructors_register_canonical_builtin() {
 }
 
 #[test]
+fn compiled_construction_does_not_parse_xml() {
+    use crate::sxml::compiled::Instruction;
+
+    const DOCUMENT: CompiledDocument = CompiledDocument::new(
+        "builtin.sxml",
+        &[
+            Instruction::Start(("ScrollBar", 1, 2), SLATE_NAMESPACE, "ScrollBar", &[]),
+            Instruction::End,
+        ],
+    );
+    let registry = SlateContext::new();
+    let before = PARSES.get();
+    registry.load_compiled(DOCUMENT).unwrap();
+    assert_eq!(PARSES.get(), before);
+    registry
+        .load(
+            "builtin.sxml",
+            "<ScrollBar xmlns='http://slate-ui.dev/schema'/>",
+        )
+        .unwrap();
+    assert_eq!(PARSES.get(), before + 1);
+}
+
+#[test]
 fn namespaces_select_factories_and_restore_shadowed_bindings() {
     let calls = Rc::new(RefCell::new(Vec::new()));
     let mut registry = SlateContext::new();
