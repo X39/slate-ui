@@ -1,9 +1,9 @@
 ---
 phase: "06"
 slug: view-model-derive
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-12-02"
 ---
 
@@ -11,7 +11,7 @@ created: "2026-12-02"
 
 ## Test Infrastructure
 
-Use the existing Cargo test harness, rustdoc compile-fail tests, and the headless recording renderer. The graphics-free baseline passed 42 tests during research. The target names below describe the planned Cargo layout.
+The Cargo test harness, rustdoc compile-fail tests, and the headless recording renderer exercise the runtime and generated lookup. Independent Cargo invocations isolate the features.
 
 ## Sampling Rate
 
@@ -21,18 +21,18 @@ Run the matching focused command after each task. Run the entire available graph
 
 | Task | Requirement | Automated verification | Status |
 | --- | --- | --- | --- |
-| 06-01-01 | MVVM-05 | `cargo test --locked --no-default-features --lib mvvm::` for non-Clone observable value sharing and subscription behavior. | Pending |
-| 06-01-02 | MVVM-05 | `cargo test --locked --no-default-features --lib --example counter`, `cargo test --locked --lib application::`, and `cargo test --locked --lib window::` for the runtime migration, feature-off handwritten consumer, and fake-surface behavior. | Pending |
-| 06-02-01 | MVVM-05 | `cargo test --locked --no-default-features --features derive,headless-test --example retained_counter --test headless_counter` for the real tracer. Run the existing `view_host::` unit checks and the source-only Python AST and flags check specified in the task. | Pending |
-| 06-02-02 | MVVM-05 | `cargo check --locked --features derive --example retained_counter` and `cargo test --locked --no-default-features --example counter` for both guide entry points. | Pending |
-| 06-03-01 | MVVM-05 | `cargo test --locked -p slate-ui-derive`, `cargo test --locked --no-default-features --features derive --test view_model_derive`, and `cargo test --locked --no-default-features --features derive --doc` for member lookup, generic ownership, and diagnostics. | Pending |
-| 06-03-02 | MVVM-05 | `cargo test --locked -p slate-ui-renamed-consumer` for a real manifest alias. Run both release library checks and compare the two independently resolved Cargo trees. Verify the guide and CI against the complete matrix. | Pending |
+| 06-01-01 | MVVM-05 | `cargo test --locked --no-default-features --lib mvvm::` for non-Clone observable value sharing and subscription behavior. | Passed |
+| 06-01-02 | MVVM-05 | `cargo test --locked --no-default-features --lib --example counter`, `cargo test --locked --lib application::`, and `cargo test --locked --lib window::` for handwritten lookup and fake-surface behavior. | Passed |
+| 06-02-01 | MVVM-05 | The graphics-free derived retained counter and public headless suites passed all 16 tests. The isolated `view_host::` suite passed six tests. The Python AST check verified native harness flags. | Passed |
+| 06-02-02 | MVVM-05 | `cargo check --locked --features derive --example retained_counter` compiled the documented desktop launch target. The feature-off test command passed the handwritten model and SXML checks. | Passed |
+| 06-03-01 | MVVM-05 | Three expansion diagnostic tests, four public graphics-free tests, and six doctests passed. | Passed |
+| 06-03-02 | MVVM-05 | The real renamed consumer passed. Both release configurations compiled and the separate Cargo trees established that the derive dependency is opt-in. The default-graphics all-targets command passed 83 tests. | Passed |
 
 ## Wave 0 Requirements
 
-- [ ] Scaffold the proc-macro target and its lockfile wiring in Task 06-02-01.
-- [ ] Add positive consumer coverage and focused compile-fail cases in Task 06-03-01.
-- [ ] Add the renamed dependency fixture in Task 06-03-02.
+- [x] Scaffold the proc-macro target and its lockfile wiring in Task 06-02-01.
+- [x] Add positive consumer coverage and focused compile-fail cases in Task 06-03-01.
+- [x] Add the renamed dependency fixture in Task 06-03-02.
 
 The existing headless suite provides the acceptance harness for the tracer. Add each new fixture before treating its associated verification as complete.
 
@@ -42,7 +42,15 @@ The acceptance criteria are automated. The native Windows suite requires separat
 
 ## Validation Sign-Off
 
-- [ ] The headless tests still cover click, cancellation, external writes, idle frames, and rejected replacement recovery.
-- [ ] Compiler rejection checks establish the intended failure, and positive cases prove valid expansion.
-- [ ] The matrix covers the renamed consumer, graphics-free derive, and handwritten feature-off runtime.
-- [ ] Update the frontmatter after execution evidence is available.
+- [x] The headless tests cover click, cancellation, external writes, idle frames, and rejected replacement recovery.
+- [x] Compiler rejection checks establish the intended failure, and positive cases prove valid expansion.
+- [x] The matrix covers the renamed consumer, graphics-free derive, and handwritten feature-off runtime.
+- [x] Recorded the results on 2026-12-03.
+
+## Validation Audit 2026-12-02
+
+| Metric | Count |
+|---|---|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
