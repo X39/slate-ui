@@ -30,8 +30,8 @@
 
 ### First-use experience and reliability
 
-- [ ] **USE-01**: A developer can follow the repository's example instructions from the existing checkout, run the counter, and trace the SXML, public trait implementation and changing Rust value.
-- [ ] **REL-01**: Regression tests exercise invalid documents, binding failures, unavailable surfaces and stale window state on the supported path. Recoverable cases return the documented outcome without unwinding. Any remaining reachable panic assumption on that path has a recorded reason.
+- [x] **USE-01**: A developer can follow the repository's example instructions from the existing checkout, run the counter, and trace the SXML, public trait implementation and changing Rust value.
+- [x] **REL-01**: Regression tests exercise invalid documents, binding failures, unavailable surfaces and stale window state on the supported path. Recoverable cases return the documented outcome without unwinding. Any remaining reachable panic assumption on that path has a recorded reason.
 - [x] **PERF-01**: A repeatable check records layout or draw counts for the mounted example at idle and after a property change. Idling alone starts no new frames. A change updates the view without reparsing the document or rebuilding its root.
 
 ## Later Milestones
@@ -60,8 +60,8 @@ Phase ownership is recorded here and in [the roadmap](ROADMAP.md).
 | MVVM-02 | Phase 3 | Complete |
 | MVVM-03 | Phase 3 | Complete |
 | MVVM-04 | Phase 3 | Complete |
-| USE-01 | Phase 4 | Pending |
-| REL-01 | Phase 4 | Pending |
+| USE-01 | Phase 4 | Complete |
+| REL-01 | Phase 4 | Complete |
 | PERF-01 | Phase 3 | Complete |
 
 *Defined 2026-12-01.*

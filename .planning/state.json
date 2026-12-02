@@ -21,13 +21,13 @@
     {
       "number": "4",
       "name": "Consumer Example and Reliability",
-      "status": "pending"
+      "status": "in_progress"
     }
   ],
   "next": {
     "command": "$gsd-progress --next",
-    "label": "Advance to the next step (plan phase 4)",
-    "reason": "Phase 4 of 4 — needs a plan"
+    "label": "Advance to the next step (verify)",
+    "reason": "Phase 4 of 4 · 75% · ready to verify"
   },
-  "updated_at": "2026-12-02T11:18:45.349Z"
+  "updated_at": "2026-12-02T11:50:21.720Z"
 }

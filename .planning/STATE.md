@@ -4,17 +4,18 @@ milestone: v0.1
 milestone_name: Working SXML example
 current_phase: 4
 current_phase_name: Consumer Example and Reliability
-status: planning
-stopped_at: Phase 3 complete, ready to plan Phase 4
-last_updated: "2026-12-02T11:18:45.213Z"
+current_plan: 1
+status: verifying
+stopped_at: Completed 04-01-PLAN.md
+last_updated: "2026-12-02T11:50:21.531Z"
 last_activity: 2026-12-02
-last_activity_desc: Phase 3 complete, transitioned to Phase 4
-state_head: b614a20751e16bc7381cee5cb2239a6140967ad2
+last_activity_desc: Completed Phase 4 plan 01; ready for verification
+state_head: fe126a6ce4fb9c596560f9901700839a8878bd42
 progress:
   total_phases: 4
   completed_phases: 3
-  total_plans: 13
-  completed_plans: 13
+  total_plans: 14
+  completed_plans: 14
   percent: 75
 ---
 
@@ -30,9 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 4 — Consumer Example and Reliability
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-02 — Phase 3 complete, transitioned to Phase 4
+Current Plan: 1
+Total Plans in Phase: 1
+Status: Phase complete — ready for verification
+Last activity: 2026-12-02 — Completed plan 04-01; ready for Phase 4 verification
 
 Progress: [████████░░] 75%
 
@@ -46,6 +48,7 @@ Progress: [████████░░] 75%
 | Phase 01 P02 | 4min | 2 tasks | 6 files |
 | Phase 01 P03 | 3min | 2 tasks | 2 files |
 | Phase 01-retained-component-host P04 | 10min | 2 tasks | 7 files |
+| Phase 04-consumer-example-and-reliability P01 | 6min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -67,6 +70,8 @@ Decisions are logged in PROJECT.md Key Decisions table. Current roadmap implicat
 - [Phase 01-retained-component-host]: Surface failures retain a stable operation label and the original backend error through Error::source.
 - [Phase 01-retained-component-host]: Zero drawable size is a reversible suspended state; positive restore reuses the same surface and component root.
 - [Phase 01-retained-component-host]: Resize or present failure is terminal for that surface and later native work becomes a no-op.
+- [Phase 04-consumer-example-and-reliability]: Use existing direct Rust regressions as no-unwind evidence; do not duplicate them behind catch_unwind wrappers.
+- [Phase 04-consumer-example-and-reliability]: Record the observed Windows/MSVC nightly toolchain only as an environment example, not an MSRV or cross-platform support promise.
 
 ### Pending Todos
 
@@ -84,6 +89,6 @@ The prior desktop input blocker cleared. All 11 Windows cases and all 64 Rust te
 
 ## Session Continuity
 
-Last session: 2026-12-02
-Stopped at: Phase 3 complete, ready to plan Phase 4
-Resume file: .planning/AUTONOMOUS-RUN.md
+Last session: 2026-12-02T11:49:51.880Z
+Stopped at: Completed 04-01-PLAN.md
+Resume file: None
