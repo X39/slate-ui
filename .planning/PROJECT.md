@@ -63,6 +63,12 @@ The [requirements](REQUIREMENTS.md) define the evidence for each outcome. The [r
 | Start with one-way observable properties and a command. | Together they cover both directions of interaction in the sample. Two-way editing can be evaluated with an editable control. | Planning assumption |
 | Resolve the exact binding syntax, child storage, notification mechanism and role of derive macros as the example takes shape. | The sketches and commented samples show several possible APIs. | Open |
 
+## Proposed next phase — headless UI test framework
+
+Build a reusable Rust test host for the retained UI. Start with the existing fake surface, recording renderer, and pointer routing exercised in the counter. Let tests mount production SXML and a real view model, send logical input events through the same handlers as the native host, advance pending work deterministically, and inspect rendered text, geometry, and frame counts.
+
+Prove the harness with a click that increments exactly once, a cancelled gesture, a model write, and a rejected replacement that preserves the mounted view. Run these cases with ordinary Cargo tests without opening a window, moving the cursor, sending OS keystrokes, or sleeping for redraw. As keyboard interactions are added, exercise their framework event path the same way. Retain a small, explicitly scheduled native smoke check for OS-to-framework event translation and graphics presentation.
+
 ## Evolution
 
 At each phase boundary, move verified capabilities into the baseline, link the evidence, and update any decision that changed. At milestone review, use experience implementing and consuming the example to choose the next controls and MVVM features.
