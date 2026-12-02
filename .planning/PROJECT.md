@@ -16,6 +16,13 @@ The sample's `TextBlock`, `Button`, `{Binding my_property}` and `{Callback on_bu
 
 ## Requirements
 
+### Active in v0.2
+
+- [ ] Verify retained UI behavior through the reusable headless test framework.
+- [ ] Generate view-model member lookup through a Rust derive.
+- [ ] Compile SXML into Rust construction code and preserve equivalent behavior when loading the same markup at runtime.
+- [ ] Replace the visual structure of a supported control through an SXML template while preserving its behavior.
+
 ### Validated baseline
 
 - [x] Cargo builds a desktop binary with a default Skia/OpenGL backend. The existing six color tests pass. See [testing](codebase/TESTING.md) for what they exercise.
@@ -64,14 +71,18 @@ The [requirements](milestones/v0.1-REQUIREMENTS.md) define the evidence for each
 | Plan an optional procedural derive macro to generate view-model member lookup. | The counter repeats each exposed field name and member kind in a handwritten resolve method. | Future authoring improvement |
 | Resolve the exact binding syntax, child storage and notification mechanism as the example takes shape. | The sketches and commented samples show several possible APIs. | Open |
 
-## Proposed next phase — headless UI test framework
+## Current Milestone: v0.2 Headless testing, code generation, and SXML styling
 
-Build a reusable Rust test host for the retained UI. Start with the existing fake surface, recording renderer, and pointer routing exercised in the counter. Let tests mount production SXML and a real view model, send logical input events through the same handlers as the native host, advance pending work deterministically, and inspect rendered text, geometry, and frame counts.
+**Goal** — A Rust developer can test a retained SXML view headlessly, choose native Rust generation or runtime markup loading, and define the full visual structure of controls in SXML.
 
-Prove the harness with a click that increments exactly once, a cancelled gesture, a model write, and a rejected replacement that preserves the mounted view. Run these cases with ordinary Cargo tests without opening a window, moving the cursor, sending OS keystrokes, or sleeping for redraw. As keyboard interactions are added, exercise their framework event path the same way. Retain a small, explicitly scheduled native smoke check for OS-to-framework event translation and graphics presentation.
+**Target features**
+
+- Reusable headless Rust test framework for real SXML views and view models. Drive framework input and pending work deterministically. Inspect rendered text, geometry, and frame counts.
+- Rust derive for exposed view-model properties and commands, plus a build-time SXML generator that emits Rust construction code. Runtime SXML loading remains available, with equivalent bindings, commands, and styling for the shared features.
+- SXML control templates that replace the complete visual structure while retaining the control's behavior. Use XAML-style templating as a capability reference and aim for simpler authoring.
 
 ## Evolution
 
 At each phase boundary, move verified capabilities into the baseline, link the evidence, and update any decision that changed. At milestone review, use experience implementing and consuming the example to choose the next controls and MVVM features.
 
-*Updated 2026-12-02 after acceptance of v0.1.*
+*Updated 2026-12-02 for the start of v0.2.*

@@ -1,33 +1,12 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v0.1 — Working SXML example",
-  "phases": [
-    {
-      "number": "1",
-      "name": "Retained Component Host",
-      "status": "complete"
-    },
-    {
-      "number": "2",
-      "name": "Static SXML View",
-      "status": "complete"
-    },
-    {
-      "number": "3",
-      "name": "Bound Counter Interaction",
-      "status": "complete"
-    },
-    {
-      "number": "4",
-      "name": "Consumer Example and Reliability",
-      "status": "complete"
-    }
-  ],
+  "milestone": "v0.2",
+  "phases": [],
   "next": {
-    "command": "$gsd-progress",
-    "label": "Show progress",
-    "reason": "Unsure of state — showing progress"
+    "command": "$gsd-discuss-phase",
+    "label": "Discuss the first phase",
+    "reason": "Project initialized — plan your first phase"
   },
-  "updated_at": "2026-12-02T14:03:01.689Z"
+  "updated_at": "2026-12-02T14:20:15.640Z"
 }
