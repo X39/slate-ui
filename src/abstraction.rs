@@ -131,6 +131,10 @@ pub trait Renderer {
     ) {
     }
 
+    /// Records a component's arranged logical bounds for opt-in headless inspection.
+    #[cfg(feature = "headless-test")]
+    fn record_named_bounds(&mut self, _name: &str, _x: f32, _y: f32, _width: f32, _height: f32) {}
+
     fn translate(&mut self, scale: ScaleScope, x: Length<f32>, y: Length<f32>);
 }
 

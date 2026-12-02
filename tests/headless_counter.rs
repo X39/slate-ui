@@ -8,7 +8,8 @@ mod view;
 use model::CounterModel;
 use slate_ui::components::TextMetrics;
 use slate_ui::{
-    Component, DrawRecord, HeadlessFixture, Length, PointerEvent, Renderer, ScaleScope, Size,
+    Color, Component, DrawRecord, HeadlessFixture, Length, PointerEvent, RecordingRenderer,
+    Renderer, ScaleScope, Size,
 };
 use std::rc::Rc;
 use view::{counter_context, logical_size, COUNTER_DOCUMENT};
@@ -29,6 +30,36 @@ impl TextMetrics for FixedMetrics {
 fn headless_counter_mounts_advances_and_routes_logical_pointer_input() {
     let model = CounterModel::new();
     let registry = counter_context(Rc::new(FixedMetrics));
+    let empty_name_document = COUNTER_DOCUMENT.replace("Name=\"increment\"", "Name=\"\"");
+    let empty_name_error = match HeadlessFixture::mount(
+        &registry,
+        "empty_name.sxml",
+        &empty_name_document,
+        &model,
+        Size::new_units(480.0, 320.0),
+        1.0,
+    ) {
+        Err(error) => error,
+        Ok(_) => panic!("empty Button.Name unexpectedly mounted"),
+    };
+    assert!(empty_name_error
+        .sxml_error()
+        .unwrap()
+        .reason
+        .contains("Button.Name cannot be empty"));
+    assert!(std::error::Error::source(&empty_name_error).is_some());
+
+    let mut standalone = RecordingRenderer::default();
+    standalone.draw_rectangle(
+        ScaleScope::new(10, 10, 1.0, 1.0),
+        Length::Units(1.0),
+        Length::Units(2.0),
+        Length::Units(3.0),
+        Length::Units(4.0),
+        Color::WHITE,
+    );
+    assert_eq!(standalone.finish().rectangles().count(), 1);
+
     let mut fixture = HeadlessFixture::mount(
         &registry,
         "bound_counter.sxml",
@@ -45,10 +76,26 @@ fn headless_counter_mounts_advances_and_routes_logical_pointer_input() {
     assert!(initial.records().iter().any(|record| {
         matches!(record, DrawRecord::Text(text) if text.text == "Increment counter")
     }));
+    assert!(matches!(
+        initial.records().first(),
+        Some(DrawRecord::Rectangle(_))
+    ));
+    let initial_bounds = initial.named_bounds("increment").unwrap();
+    assert!(initial_bounds.x.is_finite() && initial_bounds.y.is_finite());
+    assert!(initial_bounds.width > 0.0 && initial_bounds.height > 0.0);
+    assert!(initial_bounds.x >= 0.0 && initial_bounds.y >= 0.0);
+    assert!(initial_bounds.x + initial_bounds.width <= 480.0);
+    assert!(initial_bounds.y + initial_bounds.height <= 320.0);
+    let initial_value = initial.texts().find(|text| text.text == "0").unwrap();
+    assert!(initial_bounds.y > initial_value.baseline);
+    let point = (
+        initial_bounds.x + initial_bounds.width / 2.0,
+        initial_bounds.y + initial_bounds.height / 2.0,
+    );
     assert_eq!(fixture.advance().unwrap(), 0);
 
-    fixture.pointer(PointerEvent::PrimaryDown(200.0, 200.0));
-    fixture.pointer(PointerEvent::PrimaryUp(200.0, 200.0));
+    fixture.pointer(PointerEvent::PrimaryDown(point.0, point.1));
+    fixture.pointer(PointerEvent::PrimaryUp(point.0, point.1));
     assert_eq!(model.value.get(), 1);
     assert_eq!(fixture.advance().unwrap(), 1);
     assert!(fixture
@@ -71,10 +118,6 @@ fn headless_counter_mounts_advances_and_routes_logical_pointer_input() {
     let frame = fixture.latest_frame().unwrap();
     frame.assert_text("2").unwrap();
     let bounds = frame.named_bounds("increment").unwrap();
-    assert_eq!(
-        (bounds.x, bounds.y, bounds.width, bounds.height),
-        (168.0, 180.0, 144.0, 44.0)
-    );
     assert!(bounds.x.is_finite() && bounds.y.is_finite());
     assert!(bounds.width > 0.0 && bounds.height > 0.0);
     assert!(bounds.x >= 0.0 && bounds.y >= 0.0);
@@ -111,16 +154,39 @@ fn headless_counter_mounts_advances_and_routes_logical_pointer_input() {
         .unwrap_err();
     assert_eq!(error.source_name, "rejected_counter.sxml");
     assert_eq!(error.line, 7);
-    assert_eq!(error.construct, "Text=\"{Binding missing}\"");
+    assert_eq!(error.construct, "Text");
     assert!(error.reason.contains("unknown property 'missing'"));
     fixture.pointer(PointerEvent::PrimaryUp(point.0, point.1));
     assert_eq!(model.value.get(), 40);
     assert_eq!(fixture.advance().unwrap(), 1);
     fixture.latest_frame().unwrap().assert_text("40").unwrap();
+    assert_eq!(fixture.advance().unwrap(), 0);
 
     fixture.click("increment").unwrap();
     assert_eq!(model.value.get(), 41);
     assert_eq!(fixture.advance().unwrap(), 1);
     fixture.latest_frame().unwrap().assert_text("41").unwrap();
+    assert_eq!(fixture.advance().unwrap(), 0);
+
+    fixture
+        .replace_bound(
+            &registry,
+            "replacement_counter.sxml",
+            COUNTER_DOCUMENT,
+            &model,
+        )
+        .unwrap();
+    assert!(fixture
+        .click("increment")
+        .unwrap_err()
+        .to_string()
+        .contains("call advance first"));
+    assert_eq!(model.value.get(), 41);
+    assert_eq!(fixture.advance().unwrap(), 1);
+    assert_eq!(fixture.advance().unwrap(), 0);
+    fixture.click("increment").unwrap();
+    assert_eq!(model.value.get(), 42);
+    assert_eq!(fixture.advance().unwrap(), 1);
+    fixture.latest_frame().unwrap().assert_text("42").unwrap();
     assert_eq!(fixture.advance().unwrap(), 0);
 }

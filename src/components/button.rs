@@ -5,6 +5,8 @@ use std::rc::Rc;
 
 pub struct Button {
     label: String,
+    #[cfg(feature = "headless-test")]
+    name: Option<String>,
     command: Command,
     metrics: Rc<dyn TextMetrics>,
     width: f32,
@@ -29,6 +31,12 @@ impl Button {
                     "Button.Text requires a literal label. Set Text to the button caption.",
                 ));
             }
+            let name = element.take_property("", "Name");
+            if let Some(name) = name.as_ref() {
+                if name.value.trim().is_empty() {
+                    return Err(name.token.error("Button.Name cannot be empty"));
+                }
+            }
             let attribute = element.take_property("", "onClick").ok_or_else(|| {
                 element
                     .token
@@ -37,6 +45,8 @@ impl Button {
             let command = bindings.command(&attribute, "Button.onClick")?;
             Ok(Box::new(Self {
                 label: label.value,
+                #[cfg(feature = "headless-test")]
+                name: name.map(|property| property.value),
                 command,
                 metrics: metrics.clone(),
                 width: 0.,
@@ -105,6 +115,10 @@ impl Component for Button {
     fn render(&self, renderer: &mut dyn Renderer, scale: ScaleScope) {
         if self.width <= 0. || self.height <= 0. {
             return;
+        }
+        #[cfg(feature = "headless-test")]
+        if let Some(name) = self.name.as_deref() {
+            renderer.record_named_bounds(name, 0.0, 0.0, self.width, self.height);
         }
         let mut fill = |x, y, w, h, color| {
             renderer.draw_rectangle(
@@ -222,6 +236,8 @@ mod tests {
         for (width, height) in [(1., 1.), (5., 5.), (9., 3.), (3., 9.), (9., 9.)] {
             let mut button = Button {
                 label: "Increment".into(),
+                #[cfg(feature = "headless-test")]
+                name: None,
                 command: Command::new(|| {}),
                 metrics: Rc::new(Metrics),
                 width: 0.,
@@ -247,16 +263,8 @@ mod tests {
                 assert!(rectangle.y >= 0., "{:?}", rectangle);
                 assert!(rectangle.width > 0., "{:?}", rectangle);
                 assert!(rectangle.height > 0., "{:?}", rectangle);
-                assert!(
-                    rectangle.x + rectangle.width <= width,
-                    "{:?}",
-                    rectangle
-                );
-                assert!(
-                    rectangle.y + rectangle.height <= height,
-                    "{:?}",
-                    rectangle
-                );
+                assert!(rectangle.x + rectangle.width <= width, "{:?}", rectangle);
+                assert!(rectangle.y + rectangle.height <= height, "{:?}", rectangle);
             }
         }
     }
