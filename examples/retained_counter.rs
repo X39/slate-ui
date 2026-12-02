@@ -16,6 +16,10 @@ use slate_ui::{Component, Length, Renderer, ScaleScope, Size};
 use std::rc::Rc;
 use view::*;
 
+#[cfg(any(test, feature = "skia-gl"))]
+const COMPILED_COUNTER: slate_ui::sxml::CompiledDocument =
+    include!(concat!(env!("OUT_DIR"), "/retained_counter.rs"));
+
 #[cfg(test)]
 #[derive(Debug)]
 struct RecordedWord {

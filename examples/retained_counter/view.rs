@@ -290,10 +290,6 @@ pub(super) struct CounterRoot {
 
 #[cfg(test)]
 pub(super) const COUNTER_DOCUMENT: &str = include_str!("bound_counter.sxml");
-
-#[cfg(any(test, feature = "skia-gl"))]
-pub(super) const COMPILED_COUNTER: slate_ui::sxml::CompiledDocument =
-    include!(concat!(env!("OUT_DIR"), "/retained_counter.rs"));
 const APP_NAMESPACE: &str = "urn:slate-ui:counter";
 
 impl CounterRoot {

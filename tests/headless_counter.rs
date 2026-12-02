@@ -12,7 +12,10 @@ use slate_ui::{
     Renderer, ScaleScope, Size,
 };
 use std::rc::Rc;
-use view::{counter_context, logical_size, COMPILED_COUNTER, COUNTER_DOCUMENT};
+use view::{counter_context, logical_size, COUNTER_DOCUMENT};
+
+const COMPILED_COUNTER: slate_ui::sxml::CompiledDocument =
+    include!(concat!(env!("OUT_DIR"), "/retained_counter.rs"));
 
 struct FixedMetrics;
 
