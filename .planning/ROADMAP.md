@@ -83,6 +83,6 @@ Establish the headless counter as a repeatable baseline, then generate the model
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 5. Headless UI Test Framework | 1/1 | Complete    | 2026-12-02 |
-| 6. View-Model Derive | 1/3 | Ready to execute | — |
+| 6. View-Model Derive | 2/3 | Ready to execute | — |
 | 7. Compiled and Runtime SXML | 0/TBD | Not started | — |
 | 8. SXML Control Templates | 0/TBD | Not started | — |
