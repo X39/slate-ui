@@ -251,10 +251,10 @@ The existing SXML binds `{Binding value}` and `{Callback increment}`, and the mo
 
 The design recommendations are implementation choices delegated by the phase context. The API sketch and validation commands for new targets describe planned work. The research does not claim that the macro or renamed-consumer fixture already builds. [VERIFIED: .planning/phases/06-view-model-derive/06-CONTEXT.md:34-37] [VERIFIED: cargo metadata --locked --no-deps --format-version 1]
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-- The final private helper names and fixture package name are implementation choices. Decide them when creating the targets and use the resulting names consistently in CI and docs. [VERIFIED: .planning/phases/06-view-model-derive/06-CONTEXT.md:34-37]
-- The actual alias expansion, diagnostics, and post-migration test matrix remain implementation gates. Current local results cover the existing runtime and isolated Rust ownership/coherence probes. [VERIFIED: local Cargo baseline and rustc probes]
+- **Runtime conversion and fixture names — resolved in planning.** Use the doc-hidden public traits `OwnedProperty::owned_property` and `OwnedCommand::owned_command` in `slate_ui::mvvm`, the Cargo proc-macro package `slate-ui-derive`, and the fixture package `slate-ui-renamed-consumer` under `tests/renamed-consumer`. Its manifest key is `slate-widgets` and its Rust import is `slate_widgets`. Tasks 06-01-01, 06-01-02, 06-02-01, and 06-03-02 carry those choices into runtime, expansion, CI, and consumer tests. [VERIFIED: .planning/phases/06-view-model-derive/06-CONTEXT.md:34-37]
+- **Alias, diagnostics, and test-matrix evidence — execution gates assigned.** Task 06-02-01 proves the same-package example and existing headless path. Task 06-03-01 runs macro assertions, real compile-fail doctests, and positive public consumer tests. Task 06-03-02 proves the real dependency alias and compares both Cargo feature graphs and release builds. The verification map in 06-VALIDATION.md holds the runnable commands. Current evidence covers the baseline and isolated Rust ownership and coherence probes. [VERIFIED: local Cargo baseline and rustc probes]
 
 ## Environment Availability
 

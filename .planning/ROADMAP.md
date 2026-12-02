@@ -43,7 +43,11 @@ Establish the headless counter as a repeatable baseline, then generate the model
 1. The counter uses the derive to expose its property and command. Its headless binding and interaction checks still pass.
 2. Invalid member declarations produce actionable compile errors, and a handwritten implementation still works with the same SXML binding contract.
 
-**Plans**: TBD
+**Plans**
+
+- [ ] [06-01-PLAN.md](phases/06-view-model-derive/06-01-PLAN.md) — Shared properties and owned commands through the handwritten model.
+- [ ] [06-02-PLAN.md](phases/06-view-model-derive/06-02-PLAN.md) — Public opt-in derive through the retained headless counter.
+- [ ] [06-03-PLAN.md](phases/06-view-model-derive/06-03-PLAN.md) — Full derive grammar, diagnostics, and renamed consumer verification.
 
 ### Phase 7: Compiled and Runtime SXML
 
@@ -79,6 +83,6 @@ Establish the headless counter as a repeatable baseline, then generate the model
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 5. Headless UI Test Framework | 1/1 | Complete    | 2026-12-02 |
-| 6. View-Model Derive | 0/TBD | Not started | — |
+| 6. View-Model Derive | 0/3 | Ready to execute | — |
 | 7. Compiled and Runtime SXML | 0/TBD | Not started | — |
 | 8. SXML Control Templates | 0/TBD | Not started | — |
