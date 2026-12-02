@@ -1,9 +1,9 @@
 ---
 phase: "05"
 slug: headless-ui-test-framework
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-12-02"
 ---
 
@@ -27,14 +27,18 @@ Run the relevant Cargo test after each implementation task. Run the full accepta
 
 | Task | Requirement | Automated verification | Status |
 | --- | --- | --- | --- |
-| 05-01-01 | TEST-01, TEST-02 | Graphics-disabled consumer test and default-feature application and window unit tests | Pending |
-| 05-01-02 | TEST-02, TEST-03 | Consumer interaction test and `view_host::` tests for frame recording and scheduling | Pending |
-| 05-01-03 | TEST-01 | Consumer integration command, both release checks, and default all-target test | Pending |
+| 05-01-01 | TEST-01, TEST-02 | Graphics-disabled consumer test and default-feature application and window unit tests | Passed |
+| 05-01-02 | TEST-02, TEST-03 | Consumer interaction test and `view_host::` tests for frame recording and scheduling | Passed |
+| 05-01-03 | TEST-01 | Consumer integration command, both release checks, and default all-target test | Passed |
 
 ## Wave 0 Requirements
 
-The repository already has a Cargo test harness. The integration test lands with the fixture it exercises.
+The Cargo harness runs `tests/headless_counter.rs` against the real retained counter. No new test dependency was needed.
 
 ## Manual-Only Verifications
 
 All Phase 5 acceptance criteria have automated verification. The foreground Windows suite is outside this phase’s acceptance matrix.
+
+## Validation Sign-Off
+
+Validated on 2026-12-02 with the graphics-disabled consumer target, focused recording and host regressions, both release configurations, and the default and combined-feature all-target runs. The default release library’s Cargo artifact lists `default` and `skia-gl`, with `headless-test` absent.
