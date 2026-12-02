@@ -145,7 +145,7 @@ impl ViewHost {
 #[cfg(feature = "headless-test")]
 mod headless {
     use super::ViewHost;
-    use crate::sxml::parser::{SlateContext, SxmlError};
+    use crate::sxml::parser::{BoundView, SlateContext, SxmlError};
     use crate::{Color, Length, PointerEvent, Renderer, ScaleScope, Size, ViewModel};
     use std::cell::Cell;
     use std::collections::BTreeMap;
@@ -404,19 +404,33 @@ mod headless {
             let view = registry
                 .load_bound(source_name, document, model)
                 .map_err(HeadlessError::Sxml)?;
+            Ok(Self::mount_view(view, viewport, scale))
+        }
+
+        /// Mount a prepared view, such as a view built from generated SXML.
+        pub fn mount_bound(
+            view: BoundView,
+            viewport: Size<f32>,
+            scale_factor: f32,
+        ) -> Result<Self, HeadlessError> {
+            let (viewport, scale) = normalize_viewport(viewport, scale_factor)?;
+            Ok(Self::mount_view(view, viewport, scale))
+        }
+
+        fn mount_view(view: BoundView, viewport: Size<f32>, scale: ScaleScope) -> Self {
             let pending_redraw = Rc::new(Cell::new(true));
             let wake_pending = pending_redraw.clone();
             let mut host = ViewHost::new();
             host.mount_bound(view, false, move |_| wake_pending.set(true));
             host.layout(viewport, scale);
-            Ok(Self {
+            Self {
                 host,
                 latest_frame: None,
                 pending_redraw,
                 scale,
                 viewport,
                 frame_count: 0,
-            })
+            }
         }
 
         pub fn pointer(&mut self, event: PointerEvent) {

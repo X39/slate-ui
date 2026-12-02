@@ -1,5 +1,5 @@
 use crate::abstraction::{Component, RenderSurface, SurfaceError, SurfaceOperation};
-use crate::sxml::parser::{SlateContext, SxmlError};
+use crate::sxml::parser::{BoundView, SlateContext, SxmlError};
 use crate::window::AppWindow;
 use std::error::Error;
 use std::fmt::{Display, Formatter};
@@ -284,12 +284,18 @@ impl App {
         xml: &str,
         model: &dyn crate::ViewModel,
     ) -> Result<(), AppError> {
-        let sender = self.send_wake.clone();
         let window = self.resolve_mut(handle, AppWindow::is_operable)?;
         window.cancel_pointer();
         let view = registry
             .load_bound(source_name, xml, model)
             .map_err(AppError::Sxml)?;
+        self.mount_bound(handle, view)
+    }
+
+    /// Mount an already constructed view and route its binding updates to the window.
+    pub fn mount_bound(&mut self, handle: WindowHandle, view: BoundView) -> Result<(), AppError> {
+        let sender = self.send_wake.clone();
+        let window = self.resolve_mut(handle, AppWindow::is_operable)?;
         window.mount_bound(view, move |mount| {
             sender(BindingWake {
                 window: handle,

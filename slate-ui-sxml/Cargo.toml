@@ -1,0 +1,10 @@
+[package]
+name = "slate-ui-sxml"
+version = "0.1.0"
+edition = "2018"
+
+[features]
+build = []
+
+[dependencies]
+fast-xml = "0.23.1"

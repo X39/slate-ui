@@ -178,13 +178,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     model.as_ref(),
                 )?;
             } else {
-                app.load_and_mount_bound(
-                    handle,
-                    &registry,
-                    "counter.sxml",
-                    COUNTER_DOCUMENT,
-                    model.as_ref(),
-                )?;
+                let view = registry.load_compiled_bound(COMPILED_COUNTER, model.as_ref())?;
+                app.mount_bound(handle, view)?;
             }
             mounted.set(Some(handle));
             Ok(())
@@ -491,7 +486,7 @@ mod bound_tests {
     fn bound_value_layout() {
         let model = CounterModel::new();
         let mut root = counter_context(Rc::new(Metrics))
-            .load_bound("counter", COUNTER_DOCUMENT, &model)
+            .load_compiled_bound(COMPILED_COUNTER, &model)
             .unwrap()
             .root;
         for (w, h, d, x, y) in [
