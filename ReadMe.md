@@ -81,6 +81,58 @@ To explore a binding error without opening a window, change `{Callback increment
 
 The separate [retained_counter](examples/retained_counter.rs) target exercises the public custom-component API, native lifecycle, and SXML replacement. Its [handwritten components](examples/retained_counter/view.rs) implement layout and rendering for those framework regressions. The following reliability reference describes that target’s lifecycle and error handling.
 
+## Test a retained SXML view without graphics
+
+The headless counter test mounts the real retained counter registry, SXML document, and `CounterModel` without creating a window or graphics surface. See the [integration test](tests/headless_counter.rs) and [SXML document](examples/retained_counter/bound_counter.sxml).
+
+Enable the fixture on the consumer’s dev-dependency.
+
+```toml
+[dev-dependencies]
+slate-ui = { path = "../slate-ui", default-features = false, features = ["headless-test"] }
+```
+
+Build the same `SlateContext` and model as the application, set a logical viewport, and advance pending work explicitly.
+
+```rust
+let model = CounterModel::new();
+let registry = counter_context(Rc::new(FixedMetrics));
+let mut fixture = HeadlessFixture::mount(
+    &registry,
+    "bound_counter.sxml",
+    COUNTER_DOCUMENT,
+    &model,
+    Size::new_units(480.0, 320.0),
+    1.0,
+)?;
+
+assert_eq!(fixture.advance()?, 1);
+fixture.click("increment")?;
+assert_eq!(fixture.advance()?, 1);
+let frame = fixture.latest_frame().expect("recorded frame");
+frame.assert_text("1")?;
+let increment = frame.named_bounds("increment")?;
+assert!(increment.width > 0.0 && increment.height > 0.0);
+assert_eq!(fixture.advance()?, 0);
+```
+
+`advance` consumes at most one coalesced frame. `pointer` accepts individual logical `PointerEvent` values for cancellation and routing cases. The latest `RecordedFrame` exposes ordered raw draw records, text and rectangles, plus named logical bounds. `RecordingRenderer` is also public under `headless-test` for independently constructed components.
+
+For command-and-state logic that does not need SXML or layout, keep using ordinary Rust tests such as the ones beside [the retained counter model](examples/retained_counter/model.rs). The normal production dependency should not enable `headless-test`; ordinary release builds therefore omit the fixture and recorder.
+
+Run the consumer acceptance test with graphics disabled.
+
+```powershell
+cargo test --locked --no-default-features --features headless-test --test headless_counter
+```
+
+Check release builds with test support disabled.
+
+```powershell
+cargo check --locked --release --no-default-features --lib --example retained_counter
+cargo check --locked --release --lib
+```
+
 ## Supported failures and postconditions
 
 Regular framework failures use `Result`; they are not expected to unwind. The
