@@ -12,6 +12,12 @@ required-features = ["skia-gl"]
 [features]
 default = ["skia-gl"]
 skia-gl = ["skia-safe", "skia-safe/default", "skia-safe/gl", "glutin", "glutin-winit", "glutin-winit/default"]
+headless-test = []
+
+[[test]]
+name = "headless_counter"
+path = "tests/headless_counter.rs"
+required-features = ["headless-test"]
 
 [dependencies]
 # Optional
