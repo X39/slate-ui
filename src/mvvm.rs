@@ -164,6 +164,94 @@ pub enum Member {
     Command(Rc<dyn Command>),
 }
 
+/// Resolves the owned properties and commands named by an SXML view.
+///
+/// With the `derive` Cargo feature, `#[derive(ViewModel)]` generates this
+/// lookup for a named-field or unit struct. Only fields carrying
+/// `#[view_model(property)]` or `#[view_model(command)]` are exposed.
+/// Either role accepts an exact, case-sensitive `name = "..."` override.
+/// Directly stored adapters are cloned and must share the state the view
+/// uses. An `Rc` field shares the original instance.
+#[cfg_attr(
+    feature = "derive",
+    doc = r#"
+```
+use slate_ui::{Member, Observable, ViewModel};
+
+#[derive(ViewModel)]
+struct Model {
+    #[view_model(property, name = "item-count")]
+    count: Observable<i32>,
+}
+
+let model = Model { count: Observable::new(4) };
+let Some(Member::Property(count)) = model.resolve("item-count") else {
+    panic!("missing item-count");
+};
+model.count.set(6);
+assert_eq!(count.text(), "6");
+```
+
+Tuple structs have no field names for the lookup.
+
+```compile_fail
+use slate_ui::{Observable, ViewModel};
+
+#[derive(ViewModel)]
+struct Tuple(Observable<i32>);
+```
+
+Give each marked field exactly one role.
+
+```compile_fail
+use slate_ui::{Observable, ViewModel};
+
+#[derive(ViewModel)]
+struct MissingRole {
+    #[view_model(name = "count")]
+    value: Observable<i32>,
+}
+```
+
+Both roles share one name table.
+
+```compile_fail
+use slate_ui::{Observable, ViewModel};
+
+#[derive(ViewModel)]
+struct Duplicate {
+    #[view_model(property)]
+    count: Observable<i32>,
+    #[view_model(command, name = "count")]
+    increment: fn(),
+}
+```
+
+A property must provide a display adapter.
+
+```compile_fail,E0277
+use slate_ui::ViewModel;
+
+#[derive(ViewModel)]
+struct UnsupportedProperty {
+    #[view_model(property)]
+    count: i32,
+}
+```
+
+A command must support parameterless invocation.
+
+```compile_fail,E0593
+use slate_ui::ViewModel;
+
+#[derive(ViewModel)]
+struct UnsupportedCommand {
+    #[view_model(command)]
+    increment: fn(i32),
+}
+```
+"#
+)]
 pub trait ViewModel {
     fn resolve(&self, name: &str) -> Option<Member>;
 }

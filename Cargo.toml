@@ -29,6 +29,11 @@ name = "headless_counter"
 path = "tests/headless_counter.rs"
 required-features = ["derive", "headless-test"]
 
+[[test]]
+name = "view_model_derive"
+path = "tests/view_model_derive.rs"
+required-features = ["derive"]
+
 [dependencies]
 # Optional
 slate-ui-derive = { version = "0.1.0", path = "slate-ui-derive", optional = true }

@@ -4,7 +4,7 @@ pub enum Orientation {
     /// Something is oriented horizontally
     ///
     /// # Example
-    /// ```
+    /// ```text
     /// --------
     /// ```
     Horizontal,
@@ -13,7 +13,7 @@ pub enum Orientation {
     /// Something is oriented vertically
     ///
     /// # Example
-    /// ```
+    /// ```text
     /// |
     /// |
     /// |
