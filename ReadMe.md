@@ -20,7 +20,7 @@ The counter starts at **0**. Clicking **Increment** changes it to **1**. The com
 </StackPanel>
 ```
 
-The default XML namespace selects Slate’s built-in controls. `StackPanel` arranges its children vertically in document order. `TextBlock.Text` accepts a literal or a one-way property binding. `Button.onClick` takes the name of a view-model command. The framework handles layout, painting and pointer input. This view needs only the SXML file.
+The default XML namespace selects Slateâ€™s built-in controls. `StackPanel` arranges its children vertically in document order. `TextBlock.Text` accepts a literal or a one-way property binding. `Button.onClick` takes the name of a view-model command. The framework handles layout, painting and pointer input. This view needs only the SXML file.
 
 ### Where each piece lives
 
@@ -29,14 +29,18 @@ The default XML namespace selects Slate’s built-in controls. `StackPanel` arrang
 | [counter.sxml](examples/counter/counter.sxml) | The view. XML elements describe controls, and attributes supply text and bindings. |
 | [model.rs](examples/counter/model.rs) | The domain model. `Counter` holds an integer and owns the rule for incrementing it. It is ordinary Rust. |
 | [view_model.rs](examples/counter/view_model.rs) | The binding surface. `CounterViewModel` exposes the observable `value` and the `increment` command under the names used in SXML. |
-| [store.rs](examples/counter/store.rs) | An example service that loads and saves a `Counter`. The desktop app uses an in-memory implementation. |
+| [store.rs](examples/counter/store.rs) | An optional application dependency. `CounterStore` stands in for an external API that supplies and accepts changes to a `Counter`. `MemoryStore` simulates that API locally. |
 | [main.rs](examples/counter/main.rs) | Startup. Rust passes the store to the view-model constructor, embeds the SXML with `include_str!`, and opens it with `run_view`. |
 
 These Rust filenames organize the example. Cargo uses `main.rs` as its entry point, Rust module declarations locate the other files, and `include_str!` names the view explicitly. Slate has no filename-pairing convention or required Rust code-behind.
 
 ### Follow one click
 
-At startup the view model reads the initial value from the injected store. On a click, the button invokes `increment`. The command loads the model, calls its increment method, saves the result, and publishes the new value through `Observable::set`. The mounted view observes the change and reads the new value for its text binding. Neither the model nor the command needs a reference to a control.
+The button invokes the view model's `increment` command. In this example the counter belongs to an external service, simulated in memory. The command loads the model, increments it, and saves it back to that service. Then `displayed.set(counter.value)` notifies the text binding. The view reads the new value and the counter appears on screen.
+
+For a counter that belongs only to the view model, the command body can be just `displayed.set(displayed.get().saturating_add(1));`. That works with the same SXML and needs only the observable. Here `displayed` is a clone of the observable handle, so it updates the same property exposed as `value`.
+
+The handwritten `ViewModel::resolve` maps the two SXML names to Rust members. A future procedural derive macro should generate this lookup from the fields an author exposes. The command's behavior stays in ordinary Rust.
 
 Constructor injection also makes the view model easy to test. The [example tests](examples/counter/tests.rs) supply a store seeded at 41, invoke the command, and check that the store contains 42 and the observer received one notification. A second test mounts the real SXML in memory and checks the text before and after a logical click. Run these checks without a desktop or graphics backend using
 
@@ -48,7 +52,7 @@ To explore a binding error without opening a window, change `{Callback increment
 
 ### Advanced component and lifecycle example
 
-The separate [retained_counter](examples/retained_counter.rs) target exercises the public custom-component API, native lifecycle, and SXML replacement. Its [handwritten components](examples/retained_counter/view.rs) implement layout and rendering for those framework regressions. The following reliability reference describes that target’s lifecycle and error handling.
+The separate [retained_counter](examples/retained_counter.rs) target exercises the public custom-component API, native lifecycle, and SXML replacement. Its [handwritten components](examples/retained_counter/view.rs) implement layout and rendering for those framework regressions. The following reliability reference describes that targetâ€™s lifecycle and error handling.
 
 ## Supported failures and postconditions
 

@@ -61,7 +61,8 @@ The [requirements](REQUIREMENTS.md) define the evidence for each outcome. The [r
 | Give usability, MVVM and panic resistance priority while tracking rendering work. | Project owner's stated priorities. | Confirmed |
 | Keep winit and Skia/OpenGL for the first visible example. | Both are wired into the prototype. Reusing them leaves the milestone focused on authoring. | Planning assumption |
 | Start with one-way observable properties and a command. | Together they cover both directions of interaction in the sample. Two-way editing can be evaluated with an editable control. | Planning assumption |
-| Resolve the exact binding syntax, child storage, notification mechanism and role of derive macros as the example takes shape. | The sketches and commented samples show several possible APIs. | Open |
+| Plan an optional procedural derive macro to generate view-model member lookup. | The counter repeats each exposed field name and member kind in a handwritten resolve method. | Future authoring improvement |
+| Resolve the exact binding syntax, child storage and notification mechanism as the example takes shape. | The sketches and commented samples show several possible APIs. | Open |
 
 ## Proposed next phase — headless UI test framework
 
