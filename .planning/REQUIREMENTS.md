@@ -17,13 +17,13 @@
 - [x] **MVVM-05**: A derive generates the existing `ViewModel` member lookup for opted-in properties and commands. Invalid declarations produce actionable compiler diagnostics, and handwritten implementations remain supported.
 - [x] **SXML-04**: A Cargo build can turn SXML into Rust construction code. Editing the SXML regenerates the module, and the compiled view mounts without reading or parsing XML at runtime.
 - [x] **SXML-05**: The same SXML can be loaded explicitly at runtime as a virtual UI, with source-located errors for invalid markup.
-- [ ] **SXML-06**: The same styled counter produces equivalent rendered output, model updates, and command behavior through both paths.
+- [x] **SXML-06**: The same styled counter produces equivalent rendered output, model updates, and command behavior through both paths.
 
 ### SXML styling
 
-- [ ] **STYLE-01**: An author can replace a control's full visual tree with nested SXML elements using the framework's rendering path. The milestone demonstrates this on `Button`.
-- [ ] **STYLE-02**: The same template can be reused across control instances and can read each owning control's content and interaction state.
-- [ ] **STYLE-03**: A templated button retains its click, cancellation, and command behavior.
+- [x] **STYLE-01**: An author can replace a control's full visual tree with nested SXML elements using the framework's rendering path. The milestone demonstrates this on `Button`.
+- [x] **STYLE-02**: The same template can be reused across control instances and can read each owning control's content and interaction state.
+- [x] **STYLE-03**: A templated button retains its click, cancellation, and command behavior.
 
 ## Future Requirements
 
@@ -39,9 +39,9 @@
 | MVVM-05 | Phase 6 | Complete |
 | SXML-04 | Phase 7 | Complete |
 | SXML-05 | Phase 7 | Complete |
-| SXML-06 | Phase 8 | Pending |
-| STYLE-01 | Phase 8 | Pending |
-| STYLE-02 | Phase 8 | Pending |
-| STYLE-03 | Phase 8 | Pending |
+| SXML-06 | Phase 8 | Complete |
+| STYLE-01 | Phase 8 | Complete |
+| STYLE-02 | Phase 8 | Complete |
+| STYLE-03 | Phase 8 | Complete |
 
 All 10 requirements map to one phase each.

@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v0.2
 milestone_name: Headless testing, code generation, and SXML styling
-current_phase: 8
+current_phase: 08
 current_phase_name: SXML Control Templates
-status: planning
-stopped_at: Phase 07 complete, ready to plan Phase 8
-last_updated: "2026-12-03T00:02:34.597Z"
+status: completed
+stopped_at: Phase 08 complete — all phases complete
+last_updated: "2026-12-03T00:23:49.714Z"
 last_activity: 2026-12-03
-last_activity_desc: Phase 07 complete, transitioned to Phase 8
-state_head: 3a292f762c23656c7aef6682d362f27bbf0735d4
+last_activity_desc: Phase 08 complete
+state_head: 9715d4af415044dbf6e717c1cce28a226c8f8295
 progress:
   total_phases: 4
-  completed_phases: 3
-  total_plans: 5
-  completed_plans: 5
-  percent: 75
+  completed_phases: 4
+  total_plans: 6
+  completed_plans: 6
+  percent: 100
 ---
 
 # Project State
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-03)
 
 **Core value:** A Rust developer can describe a view in SXML, bind it to testable Rust state, and understand what went wrong when the view cannot be built or updated.
-**Current focus:** Phase 7 — Compiled and Runtime SXML
+**Current focus:** v0.2 milestone review
 
 ## Current Position
 
-Phase: 8 — SXML Control Templates
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-03 — Phase 07 complete, transitioned to Phase 8
+Phase: 08 — SXML Control Templates
+Plan: 1 of 1 complete
+Status: All phases complete
+Last activity: 2026-12-03 — Phase 08 complete
 
 
 ## Performance Metrics
@@ -76,6 +76,7 @@ Decisions are logged in PROJECT.md Key Decisions table. Current roadmap implicat
 - [Phase 06] Owned command and property handles let both handwritten and derived models use the same retained SXML binding path.
 - [Phase 07] Cargo emits located Rust instructions from the counter's SXML. Compiled and runtime documents share registered factories and binding construction.
 - [Phase 07] The retained counter uses generated Rust by default and loads runtime files through its explicit initial and replacement arguments.
+- [Phase 08] Document-local templates build a different visual tree for each button. The button owns press state and commands, and both SXML modes use the same factories.
 
 ### Pending Todos
 
@@ -93,10 +94,10 @@ No current blockers. Advisory debt from v0.1 is recorded in the [archived audit]
 
 ## Session Continuity
 
-Last session: 2026-12-03T01:02:34+01:00
-Stopped at: Phase 07 complete, ready to plan Phase 8
+Last session: 2026-12-03
+Stopped at: Phase 08 complete — all phases complete
 Resume file: None
 
 ## Operator Next Steps
 
-- Discuss Phase 8 with `$gsd-discuss-phase 8`.
+- Review v0.2 with `$gsd-audit-milestone`.

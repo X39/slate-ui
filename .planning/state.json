@@ -21,13 +21,13 @@
     {
       "number": "8",
       "name": "SXML Control Templates",
-      "status": "pending"
+      "status": "complete"
     }
   ],
   "next": {
-    "command": "$gsd-progress --next",
-    "label": "Advance to the next step (plan phase 8)",
-    "reason": "Phase 4 of 4 — needs a plan"
+    "command": "$gsd-new-milestone",
+    "label": "Start a new milestone",
+    "reason": "All phases complete — start a new milestone"
   },
-  "updated_at": "2026-12-03T00:02:35.066Z"
+  "updated_at": "2026-12-03T00:23:50.386Z"
 }
