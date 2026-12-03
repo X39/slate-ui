@@ -2,7 +2,12 @@ use crate::abstraction::ContextRegisterable;
 use crate::abstraction::{Component, DeclarativeComponent};
 use crate::components::ScrollBar;
 use slate_ui_sxml::DocumentEvent;
+use std::cell::Cell;
 use std::collections::BTreeMap;
+use std::rc::Rc;
+
+mod template;
+use template::{Definition, TemplateOwner};
 
 use super::CompiledDocument;
 pub use slate_ui_sxml::{ConstructionError, ExpandedName, Property, SxmlError, Token};
@@ -48,9 +53,19 @@ pub struct Element {
     pub name: ExpandedName,
     properties: Vec<Property>,
     content: Vec<Content>,
+    button_template: Option<ButtonTemplate>,
+}
+
+pub(crate) struct ButtonTemplate {
+    pub root: Box<dyn Component>,
+    pub pressed: Rc<Cell<bool>>,
 }
 
 impl Element {
+    pub(crate) fn take_button_template(&mut self) -> Option<ButtonTemplate> {
+        self.button_template.take()
+    }
+
     pub fn take_property(&mut self, namespace: &str, local: &str) -> Option<Property> {
         let index = self
             .properties
@@ -70,6 +85,11 @@ impl Element {
     }
 
     fn finish(&self) -> Result<(), ConstructionError> {
+        if self.button_template.is_some() {
+            return Err(self
+                .token
+                .error("this Button factory does not accept a Template"));
+        }
         if let Some(property) = self.properties.first() {
             return Err(property.token.error("unknown property"));
         }
@@ -86,9 +106,35 @@ impl Element {
 pub struct Bindings<'a> {
     model: Option<&'a dyn crate::ViewModel>,
     properties: Vec<std::rc::Rc<dyn crate::DisplayProperty>>,
+    template_owner: Option<TemplateOwner>,
 }
 
 impl Bindings<'_> {
+    pub(crate) fn template_text(&self, attribute: &Property) -> Result<&str, ConstructionError> {
+        self.template_owner
+            .as_ref()
+            .map(|owner| owner.text.as_str())
+            .ok_or_else(|| {
+                attribute
+                    .token
+                    .error("{TemplateBinding Text} requires a Button template")
+            })
+    }
+
+    pub(crate) fn template_pressed(
+        &self,
+        attribute: &Property,
+    ) -> Result<Rc<Cell<bool>>, ConstructionError> {
+        self.template_owner
+            .as_ref()
+            .map(|owner| owner.pressed.clone())
+            .ok_or_else(|| {
+                attribute
+                    .token
+                    .error("PressedBorderBrush requires a Button template")
+            })
+    }
+
     pub fn property(
         &mut self,
         attribute: &Property,
@@ -178,6 +224,7 @@ impl Default for SlateContext {
         };
         ScrollBar::register(&mut registry);
         crate::components::StackPanel::register(&mut registry);
+        crate::components::border::register(&mut registry);
         registry
     }
 }
@@ -324,6 +371,8 @@ struct Assembly<'a> {
     bindings: Bindings<'a>,
     stack: Vec<Element>,
     root: Option<Box<dyn Component>>,
+    definitions: BTreeMap<String, Vec<DocumentEvent>>,
+    definition: Option<Definition>,
 }
 
 impl<'a> Assembly<'a> {
@@ -333,17 +382,44 @@ impl<'a> Assembly<'a> {
             bindings: Bindings {
                 model,
                 properties: Vec::new(),
+                template_owner: None,
             },
             stack: Vec::new(),
             root: None,
+            definitions: BTreeMap::new(),
+            definition: None,
         }
     }
 
     fn accept(&mut self, event: DocumentEvent) -> Result<(), ConstructionError> {
+        if let Some(mut definition) = self.definition.take() {
+            if definition.accept(event)? {
+                self.definitions.insert(definition.key, definition.events);
+            } else {
+                self.definition = Some(definition);
+            }
+            return Ok(());
+        }
         match event {
             DocumentEvent::Start(token, name, properties) => {
                 if self.root.is_some() {
                     return Err(token.error("expected a single document element"));
+                }
+                if name.namespace == SLATE_NAMESPACE && name.local == "ControlTemplate" {
+                    if self.stack.len() != 1 || self.bindings.template_owner.is_some() {
+                        return Err(token.error(
+                            "ControlTemplate must be a direct child of the document element",
+                        ));
+                    }
+                    let definition = Definition::new(token, properties)?;
+                    if self.definitions.contains_key(&definition.key) {
+                        return Err(definition.token.error(format!(
+                            "duplicate ControlTemplate key '{}'",
+                            definition.key
+                        )));
+                    }
+                    self.definition = Some(definition);
+                    return Ok(());
                 }
                 if !self.registry.components.contains_key(&name) {
                     let why = if self
@@ -368,6 +444,7 @@ impl<'a> Assembly<'a> {
                     name,
                     properties,
                     content: Vec::new(),
+                    button_template: None,
                 });
             }
             DocumentEvent::Text(token, value) => {
@@ -381,6 +458,9 @@ impl<'a> Assembly<'a> {
                 let mut element = self.stack.pop().ok_or_else(|| {
                     Token::located("end tag", 1, 1).error("unexpected closing tag")
                 })?;
+                if element.name.namespace == SLATE_NAMESPACE && element.name.local == "Button" {
+                    self.attach_template(&mut element)?;
+                }
                 let built =
                     self.registry.components[&element.name](&mut element, &mut self.bindings)?;
                 element.finish()?;
@@ -398,7 +478,48 @@ impl<'a> Assembly<'a> {
         Ok(())
     }
 
+    fn attach_template(&mut self, element: &mut Element) -> Result<(), ConstructionError> {
+        let Some(reference) = element.take_property("", "Template") else {
+            return Ok(());
+        };
+        if self.bindings.template_owner.is_some() {
+            return Err(reference
+                .token
+                .error("Button.Template cannot be used inside a ControlTemplate"));
+        }
+        let events = self.definitions.get(&reference.value).ok_or_else(|| {
+            reference.token.error(format!(
+                "unknown ControlTemplate '{}'. Declare it before this Button.",
+                reference.value
+            ))
+        })?;
+        let label = element
+            .properties
+            .iter()
+            .find(|property| property.name.namespace.is_empty() && property.name.local == "Text")
+            .ok_or_else(|| element.token.error("Button requires a Text label"))?;
+        let pressed = Rc::new(Cell::new(false));
+        let mut visual = Assembly::new(self.registry, self.bindings.model);
+        visual.bindings.template_owner = Some(TemplateOwner {
+            text: label.value.clone(),
+            pressed: pressed.clone(),
+        });
+        for event in events.iter().cloned() {
+            visual.accept(event)?;
+        }
+        let view = visual.finish()?;
+        self.bindings.properties.extend(view.properties);
+        element.button_template = Some(ButtonTemplate {
+            root: view.root,
+            pressed,
+        });
+        Ok(())
+    }
+
     fn finish(self) -> Result<BoundView, ConstructionError> {
+        if let Some(definition) = &self.definition {
+            return Err(definition.token.error("unclosed ControlTemplate"));
+        }
         if let Some(element) = self.stack.last() {
             return Err(element.token.error("unclosed element"));
         }

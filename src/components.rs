@@ -1,5 +1,6 @@
-mod scrollbar;
+pub(crate) mod border;
 mod button;
+mod scrollbar;
 pub use button::Button;
 
 pub use self::scrollbar::*;

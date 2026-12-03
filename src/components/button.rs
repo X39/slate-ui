@@ -1,5 +1,5 @@
 use crate::components::{TextMetrics, LABEL_LINE_HEIGHT};
-use crate::sxml::parser::{SlateContext, SLATE_NAMESPACE};
+use crate::sxml::parser::{ButtonTemplate, SlateContext, SLATE_NAMESPACE};
 use crate::{Color, Command, Component, Length, PointerEvent, Renderer, ScaleScope, Size};
 use std::rc::Rc;
 
@@ -9,13 +9,12 @@ pub struct Button {
     name: Option<String>,
     command: Rc<dyn Command>,
     metrics: Rc<dyn TextMetrics>,
+    template: Option<ButtonTemplate>,
     width: f32,
     height: f32,
     label_x: f32,
     baseline: f32,
     label_visible: bool,
-    pressed_inset: f32,
-    pressed_stroke: f32,
     armed: bool,
     pressed: bool,
 }
@@ -43,19 +42,19 @@ impl Button {
                     .error("Button.onClick requires a command. Use {Callback member}.")
             })?;
             let command = bindings.command(&attribute, "Button.onClick")?;
+            let template = element.take_button_template();
             Ok(Box::new(Self {
                 label: label.value,
                 #[cfg(feature = "headless-test")]
                 name: name.map(|property| property.value),
                 command,
                 metrics: metrics.clone(),
+                template,
                 width: 0.,
                 height: 0.,
                 label_x: 0.,
                 baseline: 0.,
                 label_visible: false,
-                pressed_inset: 0.,
-                pressed_stroke: 0.,
                 armed: false,
                 pressed: false,
             }))
@@ -68,7 +67,10 @@ impl Button {
 }
 
 impl Component for Button {
-    fn measure(&self, _: Size<f32>, scale: ScaleScope) -> Size<f32> {
+    fn measure(&self, available: Size<f32>, scale: ScaleScope) -> Size<f32> {
+        if let Some(template) = &self.template {
+            return template.root.measure(available, scale);
+        }
         Size::new_units(self.metrics.advance(&self.label, scale) + 32., 44.)
     }
     fn arrange(&mut self, given: Size<f32>, scale: ScaleScope) -> Size<f32> {
@@ -76,16 +78,17 @@ impl Component for Button {
         let height_px: f32 = scale.to_pixels_vertical(given.height);
         self.width = scale.to_units_horizontal(Length::Pixels(width_px));
         self.height = scale.to_units_vertical(Length::Pixels(height_px));
+        if self.width <= 0. || self.height <= 0. {
+            self.pointer(PointerEvent::Cancel);
+        }
+        if let Some(template) = &mut self.template {
+            template.root.arrange(given, scale);
+            return given;
+        }
         let label_width = self.metrics.advance(&self.label, scale);
         self.label_visible = label_width <= self.width && LABEL_LINE_HEIGHT <= self.height;
         self.label_x = ((self.width - label_width) / 2.).max(0.);
         self.baseline = (self.height - LABEL_LINE_HEIGHT) / 2. + self.metrics.baseline(scale);
-        self.pressed_stroke = 1_f32.min(self.width.min(self.height).max(0.));
-        self.pressed_inset =
-            4_f32.min(((self.width.min(self.height) - self.pressed_stroke) / 2.).max(0.));
-        if self.width <= 0. || self.height <= 0. {
-            self.pointer(PointerEvent::Cancel);
-        }
         given
     }
     fn pointer(&mut self, event: PointerEvent) -> bool {
@@ -110,6 +113,9 @@ impl Component for Button {
                 self.pressed = false;
             }
         }
+        if let Some(template) = &self.template {
+            template.pressed.set(self.pressed);
+        }
         before != self.pressed
     }
     fn render(&self, renderer: &mut dyn Renderer, scale: ScaleScope) {
@@ -120,48 +126,20 @@ impl Component for Button {
         if let Some(name) = self.name.as_deref() {
             renderer.record_named_bounds(name, 0.0, 0.0, self.width, self.height);
         }
-        let mut fill = |x, y, w, h, color| {
-            renderer.draw_rectangle(
-                scale,
-                Length::Units(x),
-                Length::Units(y),
-                Length::Units(w),
-                Length::Units(h),
-                color,
-            )
-        };
-        fill(
-            0.,
-            0.,
-            self.width,
-            self.height,
+        if let Some(template) = &self.template {
+            template.root.render(renderer, scale);
+            return;
+        }
+        renderer.draw_rectangle(
+            scale,
+            Length::Units(0.),
+            Length::Units(0.),
+            Length::Units(self.width),
+            Length::Units(self.height),
             Color::from_rgb(0x26, 0x3b, 0x50),
         );
         if self.pressed {
-            let inset = self.pressed_inset;
-            let stroke = self.pressed_stroke;
-            let horizontal_width = self.width - inset * 2.;
-            if horizontal_width > 0. && stroke > 0. {
-                fill(inset, inset, horizontal_width, stroke, Color::WHITE);
-                fill(
-                    inset,
-                    self.height - inset - stroke,
-                    horizontal_width,
-                    stroke,
-                    Color::WHITE,
-                );
-            }
-            let vertical_height = self.height - (inset + stroke) * 2.;
-            if vertical_height > 0. && stroke > 0. {
-                fill(inset, inset + stroke, stroke, vertical_height, Color::WHITE);
-                fill(
-                    self.width - inset - stroke,
-                    inset + stroke,
-                    stroke,
-                    vertical_height,
-                    Color::WHITE,
-                );
-            }
+            super::border::draw_outline(renderer, scale, self.width, self.height, 4., Color::WHITE);
         }
         if self.label_visible {
             renderer.draw_text(
@@ -240,13 +218,12 @@ mod tests {
                 name: None,
                 command: Rc::new(|| {}),
                 metrics: Rc::new(Metrics),
+                template: None,
                 width: 0.,
                 height: 0.,
                 label_x: 0.,
                 baseline: 0.,
                 label_visible: false,
-                pressed_inset: 0.,
-                pressed_stroke: 0.,
                 armed: false,
                 pressed: false,
             };

@@ -17,6 +17,7 @@ pub struct TextBlock {
     text: String,
     property: Option<Rc<dyn crate::DisplayProperty>>,
     metrics: Rc<dyn TextMetrics>,
+    foreground: Color,
     visible_end: usize,
     baseline: f32,
 }
@@ -52,15 +53,24 @@ impl TextBlock {
             let text = element
                 .take_property("", "Text")
                 .ok_or_else(|| element.token.error("expected Text"))?;
-            let property = if text.value.trim_start().starts_with('{') {
-                Some(bindings.property(&text, "TextBlock.Text")?)
+            let (text, property) = if text.value.trim() == "{TemplateBinding Text}" {
+                (bindings.template_text(&text)?.to_owned(), None)
+            } else if text.value.trim_start().starts_with('{') {
+                let property = bindings.property(&text, "TextBlock.Text")?;
+                (text.value, Some(property))
             } else {
-                None
+                (text.value, None)
             };
+            let foreground = element
+                .take_property("", "Foreground")
+                .map(super::border::parse_color)
+                .transpose()?
+                .unwrap_or(Color::from_rgb(0x26, 0x3b, 0x50));
             Ok(Box::new(Self {
-                text: text.value,
+                text,
                 property,
                 metrics: metrics.clone(),
+                foreground,
                 visible_end: 0,
                 baseline: 0.0,
             }))
@@ -113,7 +123,7 @@ impl Component for TextBlock {
                 &self.text[..self.visible_end],
                 0.0,
                 self.baseline,
-                Color::from_rgb(0x26, 0x3b, 0x50),
+                self.foreground,
             );
         }
     }
@@ -151,6 +161,7 @@ mod tests {
             property: None,
             text: format!("fi日e\u{301}{}", "z".repeat(4096)),
             metrics: metrics.clone(),
+            foreground: Color::BLACK,
             visible_end: 0,
             baseline: 0.,
         };

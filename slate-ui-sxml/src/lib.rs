@@ -92,6 +92,7 @@ pub struct ExpandedName {
     pub local: String,
 }
 
+#[derive(Clone)]
 pub struct Property {
     pub name: ExpandedName,
     pub token: Token,
@@ -113,6 +114,7 @@ impl ConstructionError {
 }
 
 #[doc(hidden)]
+#[derive(Clone)]
 pub enum DocumentEvent {
     Start(Token, ExpandedName, Vec<Property>),
     Text(Token, String),
