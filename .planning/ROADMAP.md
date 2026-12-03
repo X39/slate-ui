@@ -78,7 +78,9 @@ Establish the headless counter as a repeatable baseline, then generate the model
 3. Clicking a templated button invokes the command once. A cancelled gesture invokes no command.
 4. The same styled counter document yields equivalent rendered output, model updates, and command behavior through compiled and runtime SXML.
 
-**Plans**: TBD
+**Plans**
+
+- [ ] [08-01-PLAN.md](phases/08-sxml-control-templates/08-01-PLAN.md) — Assemble per-button visual trees and verify the styled counter in both SXML modes.
 
 ## Progress
 
@@ -87,4 +89,4 @@ Establish the headless counter as a repeatable baseline, then generate the model
 | 5. Headless UI Test Framework | 1/1 | Complete    | 2026-12-02 |
 | 6. View-Model Derive | 3/3 | Complete    | 2026-12-03 |
 | 7. Compiled and Runtime SXML | 1/1 | Complete    | 2026-12-03 |
-| 8. SXML Control Templates | 0/TBD | Not started | — |
+| 8. SXML Control Templates | 0/1 | Planned | — |
