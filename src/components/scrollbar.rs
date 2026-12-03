@@ -36,7 +36,7 @@ impl ContextRegisterable for ScrollBar {
     }
 }
 impl Component for ScrollBar {
-    fn measure(&self, available: Size<f32>, scale: ScaleScope) -> Size<f32> {
+    fn measure(&self, available: Size<f32>, _scale: ScaleScope) -> Size<f32> {
         match self.mode {
             Orientation::Horizontal => Size::<f32> {
                 height: self.thickness,

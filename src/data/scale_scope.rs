@@ -1,4 +1,4 @@
-use crate::data::{Length, Orientation, Size};
+use crate::data::{Length, Orientation};
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ScaleScope {

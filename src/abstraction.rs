@@ -1,5 +1,5 @@
 use crate::color::Color;
-use crate::data::{Length, Scalable, ScaleScope, Size};
+use crate::data::{Length, ScaleScope, Size};
 use crate::sxml::parser::SlateContext;
 use std::error::Error;
 use std::fmt::{Display, Formatter};
