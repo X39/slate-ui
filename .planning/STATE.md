@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v0.2
 milestone_name: Headless testing, code generation, and SXML styling
-current_phase: 08
-current_phase_name: SXML Control Templates
-status: completed
-stopped_at: Phase 08 complete — all phases complete
-last_updated: "2026-12-03T00:23:49.714Z"
+status: Awaiting next milestone
+stopped_at: Milestone v0.2 completed and archived
+last_updated: "2026-12-03T01:04:55.049Z"
 last_activity: 2026-12-03
-last_activity_desc: Phase 08 complete
-state_head: 9715d4af415044dbf6e717c1cce28a226c8f8295
+last_activity_desc: Milestone v0.2 completed and archived
+state_head: b90c49b21485931af2c2793d0c65b6d2bbf2ec36
 progress:
   total_phases: 4
   completed_phases: 4
   total_plans: 6
   completed_plans: 6
   percent: 100
+current_phase: 08
+current_phase_name: SXML Control Templates
 ---
 
 # Project State
@@ -25,15 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-03)
 
 **Core value:** A Rust developer can describe a view in SXML, bind it to testable Rust state, and understand what went wrong when the view cannot be built or updated.
-**Current focus:** v0.2 milestone review
+**Current focus:** Planning the next milestone
 
 ## Current Position
 
-Phase: 08 — SXML Control Templates
-Plan: 1 of 1 complete
-Status: All phases complete
-Last activity: 2026-12-03 — Phase 08 complete
-
+Phase: Milestone v0.2 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-12-03 — Milestone v0.2 completed and archived
 
 ## Performance Metrics
 
@@ -95,9 +94,10 @@ No current blockers. Advisory debt from v0.1 is recorded in the [archived audit]
 ## Session Continuity
 
 Last session: 2026-12-03
-Stopped at: Phase 08 complete — all phases complete
+Stopped at: Milestone v0.2 completed and archived
 Resume file: None
 
 ## Operator Next Steps
 
-- Review v0.2 with `$gsd-audit-milestone`.
+
+- Start the next milestone with $gsd-new-milestone

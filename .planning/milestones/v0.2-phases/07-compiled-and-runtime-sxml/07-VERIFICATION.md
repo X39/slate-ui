@@ -1,20 +1,20 @@
 ---
 phase: 07-compiled-and-runtime-sxml
-verified: 2026-12-03T01:02:13+01:00
+verified: 2026-12-03
 status: passed
 score: 4/4 must-haves verified
 covered_files:
-  - .planning/phases/07-compiled-and-runtime-sxml/07-01-PLAN.md
-  - .planning/phases/07-compiled-and-runtime-sxml/07-01-SUMMARY.md
-  - .planning/phases/07-compiled-and-runtime-sxml/07-CONTEXT.md
-  - .planning/phases/07-compiled-and-runtime-sxml/07-DISCUSSION-LOG.md
-  - .planning/phases/07-compiled-and-runtime-sxml/07-PATTERNS.md
-  - .planning/phases/07-compiled-and-runtime-sxml/07-RESEARCH.md
-  - .planning/phases/07-compiled-and-runtime-sxml/07-REVIEW.md
-  - .planning/phases/07-compiled-and-runtime-sxml/07-SECURITY.md
-  - .planning/phases/07-compiled-and-runtime-sxml/07-UI-REVIEW.md
-  - .planning/phases/07-compiled-and-runtime-sxml/07-UI-SPEC.md
-  - .planning/phases/07-compiled-and-runtime-sxml/07-VALIDATION.md
+  - .planning/milestones/v0.2-phases/07-compiled-and-runtime-sxml/07-01-PLAN.md
+  - .planning/milestones/v0.2-phases/07-compiled-and-runtime-sxml/07-01-SUMMARY.md
+  - .planning/milestones/v0.2-phases/07-compiled-and-runtime-sxml/07-CONTEXT.md
+  - .planning/milestones/v0.2-phases/07-compiled-and-runtime-sxml/07-DISCUSSION-LOG.md
+  - .planning/milestones/v0.2-phases/07-compiled-and-runtime-sxml/07-PATTERNS.md
+  - .planning/milestones/v0.2-phases/07-compiled-and-runtime-sxml/07-RESEARCH.md
+  - .planning/milestones/v0.2-phases/07-compiled-and-runtime-sxml/07-REVIEW.md
+  - .planning/milestones/v0.2-phases/07-compiled-and-runtime-sxml/07-SECURITY.md
+  - .planning/milestones/v0.2-phases/07-compiled-and-runtime-sxml/07-UI-REVIEW.md
+  - .planning/milestones/v0.2-phases/07-compiled-and-runtime-sxml/07-UI-SPEC.md
+  - .planning/milestones/v0.2-phases/07-compiled-and-runtime-sxml/07-VALIDATION.md
   - Cargo.lock
   - Cargo.toml
   - ReadMe.md
@@ -35,7 +35,7 @@ covered_files:
   - src/view_host.rs
   - src/window.rs
   - tests/headless_counter.rs
-covered_digest: "v4:sha256:a4ca238c0e77a6cef71e96291936a6eb353c2e036fa5ce068f66236e6d148173"
+covered_digest: "v4:sha256:43fe7e0aa87f02c920eeeea177effb45d0bd4ee5676102fe382836ff087c8cf1"
 behavior_unverified: 0
 overrides_applied: 0
 ---
@@ -61,3 +61,7 @@ overrides_applied: 0
 | Incremental source edit, malformed build and restoration | Passed |
 
 SXML-04 and SXML-05 are satisfied. Foreground Windows interaction was outside this verification run.
+
+## v0.2 closeout re-verification
+
+Re-ran compiled/runtime tests and the parse counter. An incremental caption edit regenerated the decoded caption, malformed markup failed at the original 16:3 location, and restoring the original bytes rebuilt the original view.

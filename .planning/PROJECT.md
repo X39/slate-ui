@@ -18,10 +18,10 @@ The sample's `TextBlock`, `Button`, `{Binding my_property}` and `{Callback on_bu
 
 ### Validated in v0.2
 
-- [x] A reusable SXML template replaces the button's full visual tree and reads its owning button's label and pressed state. Compiled and runtime counters produce equal headless frames and command behavior. See [Phase 8 verification](phases/08-sxml-control-templates/08-VERIFICATION.md).
-- [x] Cargo generates Rust from the retained counter's SXML. The compiled and runtime counters produce equal headless frames and behavior, and malformed runtime replacement preserves the mounted view. See [Phase 7 verification](phases/07-compiled-and-runtime-sxml/07-VERIFICATION.md).
-- [x] Rust authors can derive lookup for opted-in SXML properties and commands, including with a renamed Cargo dependency. The real retained counter uses the derive, and the handwritten counter works with derive disabled. See [Phase 6 verification](phases/06-view-model-derive/06-VERIFICATION.md).
-- [x] A Rust consumer can mount and drive the real retained SXML counter with graphics disabled, inspect recorded frames, and verify recovery from a rejected replacement. See [Phase 5 verification](phases/05-headless-ui-test-framework/05-VERIFICATION.md).
+- [x] A reusable SXML template replaces the button's full visual tree and reads its owning button's label and pressed state. Compiled and runtime counters produce equal headless frames and command behavior. See [Phase 8 verification](milestones/v0.2-phases/08-sxml-control-templates/08-VERIFICATION.md).
+- [x] Cargo generates Rust from the retained counter's SXML. The compiled and runtime counters produce equal headless frames and behavior, and malformed runtime replacement preserves the mounted view. See [Phase 7 verification](milestones/v0.2-phases/07-compiled-and-runtime-sxml/07-VERIFICATION.md).
+- [x] Rust authors can derive lookup for opted-in SXML properties and commands, including with a renamed Cargo dependency. The real retained counter uses the derive, and the handwritten counter works with derive disabled. See [Phase 6 verification](milestones/v0.2-phases/06-view-model-derive/06-VERIFICATION.md).
+- [x] A Rust consumer can mount and drive the real retained SXML counter with graphics disabled, inspect recorded frames, and verify recovery from a rejected replacement. See [Phase 5 verification](milestones/v0.2-phases/05-headless-ui-test-framework/05-VERIFICATION.md).
 
 ### Validated baseline
 
@@ -36,7 +36,7 @@ The sample's `TextBlock`, `Button`, `{Binding my_property}` and `{Callback on_bu
 - [x] A view can observe a typed property and invoke a command on a Rust view model.
 - [x] Recoverable failures are visible to the caller. A settled view does bounded work when idle and after a property change.
 
-The [requirements](milestones/v0.1-REQUIREMENTS.md) define the evidence for each outcome. The [roadmap](ROADMAP.md) assigns each one to a phase.
+The [v0.1 requirements](milestones/v0.1-REQUIREMENTS.md) and [v0.2 requirements](milestones/v0.2-REQUIREMENTS.md) track accepted outcomes by phase. The [roadmap](ROADMAP.md) indexes the shipped milestones.
 
 ### Out of Scope for the First Milestone
 
@@ -74,18 +74,16 @@ The [requirements](milestones/v0.1-REQUIREMENTS.md) define the evidence for each
 | Share retained view behavior between the native window and the opt-in headless fixture. | Phase 5 verifies input and model updates through the real counter with graphics disabled. | Confirmed |
 | Advance at most one frame per explicit headless test step. | Tests can inspect each frame and verify that idle advances produce zero frames. | Confirmed |
 
-## Current Milestone: v0.2 Headless testing, code generation, and SXML styling
+## Current State
 
-**Goal** — A Rust developer can test a retained SXML view headlessly, choose native Rust generation or runtime markup loading, and define the full visual structure of controls in SXML.
+v0.2 shipped on 2026-12-03. The retained counter exercises headless input and rendering, view-model member generation, compiled and runtime SXML, and document-local control templates. See the [milestone audit](milestones/v0.2-MILESTONE-AUDIT.md) for closeout coverage.
 
-**Target features**
+## Next Milestone Goals
 
-- Reusable headless Rust test framework for real SXML views and view models. Drive framework input and pending work deterministically. Inspect rendered text, geometry, and frame counts.
-- Rust derive for exposed view-model properties and commands, plus a build-time SXML generator that emits Rust construction code. Runtime SXML loading remains available, with equivalent bindings, commands, and styling for the shared features.
-- SXML control templates that replace the complete visual structure while retaining the control's behavior. Use XAML-style templating as a capability reference and aim for simpler authoring.
+Scope is open for the next milestone.
 
 ## Evolution
 
 At each phase boundary, move verified capabilities into the baseline, link the evidence, and update any decision that changed. At milestone review, use experience implementing and consuming the example to choose the next controls and MVVM features.
 
-*Updated 2026-12-03 after Phase 8.*
+*Updated 2026-12-03 at v0.2 closeout.*

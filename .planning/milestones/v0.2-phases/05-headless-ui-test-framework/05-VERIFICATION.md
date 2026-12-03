@@ -1,12 +1,12 @@
 ---
 phase: 05-headless-ui-test-framework
-verified: 2026-12-02T15:39:37Z
+verified: 2026-12-03
 status: passed
 score: 6/6 must-haves verified
 covered_files:
   - .github/workflows/rust.yml
-  - .planning/phases/05-headless-ui-test-framework/05-01-PLAN.md
-  - .planning/phases/05-headless-ui-test-framework/05-01-SUMMARY.md
+  - .planning/milestones/v0.2-phases/05-headless-ui-test-framework/05-01-PLAN.md
+  - .planning/milestones/v0.2-phases/05-headless-ui-test-framework/05-01-SUMMARY.md
   - Cargo.toml
   - ReadMe.md
   - examples/retained_counter/bound_counter.sxml
@@ -16,7 +16,7 @@ covered_files:
   - src/view_host.rs
   - src/window.rs
   - tests/headless_counter.rs
-covered_digest: "v4:sha256:9097c6907729d7dabfb9369da32083504d04b053a56dc64f280f296d94a75540"
+covered_digest: "v4:sha256:e38c7f318bd3a3c4c03d76e00a988651952efe68e98301427ca33fe494a4fcfa"
 behavior_unverified: 0
 overrides_applied: 0
 ---
@@ -122,3 +122,7 @@ N/A — infrastructure/foundation phase with no user-facing elements. All accept
 
 _Verified: 2026-12-02T15:39:37Z_
 _Verifier: the agent (gsd-verifier)_
+
+## v0.2 closeout re-verification
+
+Re-ran the public headless counter and shared host regressions against the final counter, with graphics enabled and disabled. Logical input, recorded bounds and text, idle frame counts, and rejected replacement all passed.

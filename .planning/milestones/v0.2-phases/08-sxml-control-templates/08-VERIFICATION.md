@@ -4,16 +4,16 @@ verified: 2026-12-03
 status: passed
 score: 4/4 must-haves verified
 covered_files:
-  - .planning/phases/08-sxml-control-templates/08-01-PLAN.md
-  - .planning/phases/08-sxml-control-templates/08-01-SUMMARY.md
-  - .planning/phases/08-sxml-control-templates/08-CONTEXT.md
-  - .planning/phases/08-sxml-control-templates/08-DISCUSSION-LOG.md
-  - .planning/phases/08-sxml-control-templates/08-RESEARCH.md
-  - .planning/phases/08-sxml-control-templates/08-REVIEW.md
-  - .planning/phases/08-sxml-control-templates/08-SECURITY.md
-  - .planning/phases/08-sxml-control-templates/08-UI-REVIEW.md
-  - .planning/phases/08-sxml-control-templates/08-UI-SPEC.md
-  - .planning/phases/08-sxml-control-templates/08-VALIDATION.md
+  - .planning/milestones/v0.2-phases/08-sxml-control-templates/08-01-PLAN.md
+  - .planning/milestones/v0.2-phases/08-sxml-control-templates/08-01-SUMMARY.md
+  - .planning/milestones/v0.2-phases/08-sxml-control-templates/08-CONTEXT.md
+  - .planning/milestones/v0.2-phases/08-sxml-control-templates/08-DISCUSSION-LOG.md
+  - .planning/milestones/v0.2-phases/08-sxml-control-templates/08-RESEARCH.md
+  - .planning/milestones/v0.2-phases/08-sxml-control-templates/08-REVIEW.md
+  - .planning/milestones/v0.2-phases/08-sxml-control-templates/08-SECURITY.md
+  - .planning/milestones/v0.2-phases/08-sxml-control-templates/08-UI-REVIEW.md
+  - .planning/milestones/v0.2-phases/08-sxml-control-templates/08-UI-SPEC.md
+  - .planning/milestones/v0.2-phases/08-sxml-control-templates/08-VALIDATION.md
   - Cargo.lock
   - Cargo.toml
   - ReadMe.md
@@ -32,7 +32,7 @@ covered_files:
   - src/view_host.rs
   - tests/e2e/retained_counter_windows.py
   - tests/headless_counter.rs
-covered_digest: "v4:sha256:2faeef179d19567258749c1a8f564bc9eaef4d1b464baff2fe8100349fd098bc"
+covered_digest: "v4:sha256:71b88280f1a851f3cc04193291a9e66cbc7f68529ff84ed6a3f75b3c16925abe"
 behavior_unverified: 0
 overrides_applied: 0
 ---
@@ -55,3 +55,7 @@ overrides_applied: 0
 | Python native test source | Syntax checked |
 
 The foreground Windows interaction suite was outside this run.
+
+## v0.2 closeout re-verification
+
+Re-ran the shared template, gesture, layout and compiled/runtime frame tests on the final source. The graphics-enabled workspace passed 92 tests and the graphics-free workspace passed 63.

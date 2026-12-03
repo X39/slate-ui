@@ -1,20 +1,20 @@
 ---
 phase: 06-view-model-derive
-verified: 2026-12-03T00:34:32+01:00
+verified: 2026-12-03
 status: passed
 score: 12/12 must-haves verified
 covered_files:
   - .github/workflows/rust.yml
-  - .planning/phases/06-view-model-derive/06-01-PLAN.md
-  - .planning/phases/06-view-model-derive/06-01-SUMMARY.md
-  - .planning/phases/06-view-model-derive/06-02-PLAN.md
-  - .planning/phases/06-view-model-derive/06-02-SUMMARY.md
-  - .planning/phases/06-view-model-derive/06-03-PLAN.md
-  - .planning/phases/06-view-model-derive/06-03-SUMMARY.md
-  - .planning/phases/06-view-model-derive/06-CONTEXT.md
-  - .planning/phases/06-view-model-derive/06-REVIEW.md
-  - .planning/phases/06-view-model-derive/06-SECURITY.md
-  - .planning/phases/06-view-model-derive/06-VALIDATION.md
+  - .planning/milestones/v0.2-phases/06-view-model-derive/06-01-PLAN.md
+  - .planning/milestones/v0.2-phases/06-view-model-derive/06-01-SUMMARY.md
+  - .planning/milestones/v0.2-phases/06-view-model-derive/06-02-PLAN.md
+  - .planning/milestones/v0.2-phases/06-view-model-derive/06-02-SUMMARY.md
+  - .planning/milestones/v0.2-phases/06-view-model-derive/06-03-PLAN.md
+  - .planning/milestones/v0.2-phases/06-view-model-derive/06-03-SUMMARY.md
+  - .planning/milestones/v0.2-phases/06-view-model-derive/06-CONTEXT.md
+  - .planning/milestones/v0.2-phases/06-view-model-derive/06-REVIEW.md
+  - .planning/milestones/v0.2-phases/06-view-model-derive/06-SECURITY.md
+  - .planning/milestones/v0.2-phases/06-view-model-derive/06-VALIDATION.md
   - Cargo.lock
   - Cargo.toml
   - ReadMe.md
@@ -39,7 +39,7 @@ covered_files:
   - tests/renamed-consumer/Cargo.toml
   - tests/renamed-consumer/src/lib.rs
   - tests/view_model_derive.rs
-covered_digest: "v4:sha256:5899f80bf4b462bf64e31a1f0c9bec65fb629a136aad4e9fc626a24fb042b63c"
+covered_digest: "v4:sha256:8e417ec34686f28a7342ed68cc06432ddfe96c6942551f8e44eb7b87ce3c2e70"
 behavior_unverified: 0
 overrides_applied: 0
 ---
@@ -89,3 +89,7 @@ The Phase 5 regression checks passed through the derived headless consumer, the 
 ## Human Verification
 
 The phase's criteria are covered by unattended tests. The visual audit was inapplicable to this view-model authoring and binding phase. The foreground Windows harness was checked as source.
+
+## v0.2 closeout re-verification
+
+Re-ran public derive, proc-macro, renamed-consumer, handwritten, and six doctests. Locked normal dependency trees confirmed the optional derive edge is absent with the feature disabled.
