@@ -168,6 +168,28 @@ With your usual component registry and view model, call `registry.load_compiled_
 
 The compiler checks XML syntax and namespaces at build time. Component factories and model bindings are checked when the view is constructed, using locations from the source SXML. Runtime loading uses the same factories through `SlateContext::load` and `SlateContext::load_bound`.
 
+## Template a button in SXML
+
+Declare a keyed `ControlTemplate` as a direct child of the document element, before the buttons that use it. Give the template one visual root. Each button builds a separate instance of that tree.
+
+```xml
+<StackPanel xmlns="http://slate-ui.dev/schema">
+    <ControlTemplate Key="CounterButton">
+        <Border Background="#263B50" PressedBorderBrush="#FFFFFF" BorderInset="4" HorizontalPadding="16" MinHeight="44">
+            <StackPanel>
+                <TextBlock Text="{TemplateBinding Text}" Foreground="#FFFFFF"/>
+            </StackPanel>
+        </Border>
+    </ControlTemplate>
+    <Button Name="increment" Text="Increment counter" onClick="{Callback increment}" Template="CounterButton"/>
+    <Button Name="add" Text="Add one" onClick="{Callback increment}" Template="CounterButton"/>
+</StackPanel>
+```
+
+`{TemplateBinding Text}` reads the owning button's label. `Border` centers one child and can draw a one-unit outline while its owning button is pressed. Colors use `#RRGGBB`. `BorderInset`, `HorizontalPadding`, and `MinHeight` use logical units. The border can shrink its horizontal padding to fit the child in a narrower allocation.
+
+The button handles pointer input and invokes its command. Its template supplies layout and drawing, with ordinary model bindings available in the visual tree. Buttons without a `Template` attribute use the built-in appearance. Definitions are local to the document, and visual factories check their contents when a button instantiates them. A template may contain nested visuals. Template references inside templates are rejected.
+
 ## Test a retained SXML view without graphics
 
 The headless counter test mounts the real retained counter registry, SXML document, and `CounterModel` without creating a window or graphics surface. See the [integration test](tests/headless_counter.rs) and [SXML document](examples/retained_counter/bound_counter.sxml).

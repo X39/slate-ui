@@ -65,11 +65,16 @@ fn compiled_and_runtime_counters_render_and_respond_identically() {
         fixture.pointer(PointerEvent::PrimaryDown(x, y));
         assert_eq!(fixture.advance().unwrap(), 1);
         frames.push(fixture.latest_frame().unwrap().clone());
+        assert_eq!(
+            frames[1].rectangles().count(),
+            frames[0].rectangles().count() + 4
+        );
         fixture.pointer(PointerEvent::Cancel);
         fixture.pointer(PointerEvent::PrimaryUp(x, y));
         assert_eq!(model.value.get(), 0);
         assert_eq!(fixture.advance().unwrap(), 1);
         frames.push(fixture.latest_frame().unwrap().clone());
+        assert_eq!(frames[2], frames[0]);
 
         fixture.click("increment").unwrap();
         assert_eq!(model.value.get(), 1);
@@ -92,7 +97,7 @@ fn compiled_and_runtime_counters_render_and_respond_identically() {
         .unwrap_err();
     assert_eq!(
         (error.source_name.as_str(), error.line, error.column),
-        ("invalid.sxml", 9, 3)
+        ("invalid.sxml", 16, 3)
     );
     assert_eq!(error.construct, "app:Wrong");
     assert_eq!(compiled.latest_frame(), runtime.latest_frame());
@@ -128,6 +133,151 @@ fn compiled_binding_errors_retain_original_source_location() {
     assert_eq!(compiled.construct, runtime.construct);
     assert_eq!(compiled.reason, runtime.reason);
     assert!(compiled.reason.contains("unknown property 'value'"));
+
+    let mut registry = registry;
+    registry.register_factory(
+        slate_ui::sxml::parser::SLATE_NAMESPACE,
+        "Border",
+        |element| Err(element.token.error("rejected template visual")),
+    );
+    let model = CounterModel::new();
+    let compiled = registry
+        .load_compiled_bound(COMPILED_COUNTER, &model)
+        .err()
+        .unwrap();
+    let runtime = registry
+        .load_bound("bound_counter.sxml", COUNTER_DOCUMENT, &model)
+        .err()
+        .unwrap();
+    assert_eq!(compiled.construct, "Border");
+    assert_eq!(compiled.reason, "rejected template visual");
+    assert_eq!(compiled.construct, runtime.construct);
+    assert_eq!(compiled.reason, runtime.reason);
+    assert_eq!(
+        (compiled.line, compiled.column),
+        (runtime.line, runtime.column)
+    );
+}
+
+#[test]
+fn shared_template_builds_independent_visual_trees_and_gestures() {
+    let registry = counter_context(Rc::new(FixedMetrics));
+    let model = CounterModel::new();
+    let document = COUNTER_DOCUMENT
+        .replace("app:CounterView", "StackPanel")
+        .replace("#263B50", "#336699");
+    let (body, close) = document.rsplit_once("</StackPanel>").unwrap();
+    let document = format!(
+        "{body}<Button Name=\"second\" Text=\"Add one\" onClick=\"{{Callback increment}}\" Template=\"CounterButton\"/></StackPanel>{close}"
+    );
+    let mut fixture = HeadlessFixture::mount(
+        &registry,
+        "shared.sxml",
+        &document,
+        &model,
+        Size::new_units(480.0, 320.0),
+        1.0,
+    )
+    .unwrap();
+    assert_eq!(fixture.advance().unwrap(), 1);
+    let idle = fixture.latest_frame().unwrap().clone();
+    let first = idle.named_bounds("increment").unwrap();
+    let second = idle.named_bounds("second").unwrap();
+    assert!(first.y + first.height <= second.y);
+    assert_eq!(idle.rectangles().count(), 2);
+    for (bounds, label) in [(first, "Increment counter"), (second, "Add one")] {
+        let text = idle.texts().find(|text| text.text == label).unwrap();
+        assert_eq!(text.color, Color::WHITE);
+        assert!(text.baseline > bounds.y && text.baseline < bounds.y + bounds.height);
+        assert!(idle
+            .rectangles()
+            .any(|rect| rect.fill == Color::from_rgb(0x33, 0x66, 0x99)
+                && (rect.x, rect.y, rect.width, rect.height)
+                    == (bounds.x, bounds.y, bounds.width, bounds.height)));
+
+        let x = bounds.x + bounds.width / 2.0;
+        let y = bounds.y + bounds.height / 2.0;
+        fixture.pointer(PointerEvent::PrimaryDown(x, y));
+        assert_eq!(fixture.advance().unwrap(), 1);
+        let pressed = fixture.latest_frame().unwrap();
+        assert_eq!(
+            pressed.texts().collect::<Vec<_>>(),
+            idle.texts().collect::<Vec<_>>()
+        );
+        let outline: Vec<_> = pressed
+            .rectangles()
+            .filter(|rect| rect.fill == Color::WHITE)
+            .collect();
+        assert_eq!(outline.len(), 4);
+        assert!(outline.iter().all(|rect| rect.y >= bounds.y + 4.0
+            && rect.y + rect.height <= bounds.y + bounds.height - 4.0));
+        fixture.pointer(PointerEvent::Cancel);
+        fixture.pointer(PointerEvent::PrimaryUp(x, y));
+        assert_eq!(model.value.get(), 0);
+        assert_eq!(fixture.advance().unwrap(), 1);
+        assert_eq!(fixture.latest_frame(), Some(&idle));
+    }
+
+    let unknown = document.replace("Template=\"CounterButton\"", "Template=\"Missing\"");
+    let error = fixture
+        .replace_bound(&registry, "bad-template.sxml", &unknown, &model)
+        .unwrap_err();
+    assert_eq!(error.construct, "Template");
+    assert!(error.reason.contains("unknown ControlTemplate 'Missing'"));
+    assert_eq!(fixture.latest_frame(), Some(&idle));
+    fixture.click("second").unwrap();
+    assert_eq!(model.value.get(), 1);
+    fixture.advance().unwrap();
+    fixture.latest_frame().unwrap().assert_text("1").unwrap();
+}
+
+#[test]
+fn malformed_templates_report_the_failing_construct() {
+    let registry = counter_context(Rc::new(FixedMetrics));
+    let model = CounterModel::new();
+    for (body, construct, reason) in [
+        (
+            r#"<ControlTemplate Key="t"/>"#,
+            "ControlTemplate",
+            "requires a visual root",
+        ),
+        (
+            r#"<ControlTemplate Key="t"><StackPanel/><StackPanel/></ControlTemplate>"#,
+            "StackPanel",
+            "requires exactly one visual root",
+        ),
+        (
+            r#"<ControlTemplate Key="t"><StackPanel/></ControlTemplate>
+            <ControlTemplate Key="t"><StackPanel/></ControlTemplate>"#,
+            "ControlTemplate",
+            "duplicate ControlTemplate key",
+        ),
+        (
+            r#"<ControlTemplate Key="t"><Button Template="t" Text="loop" onClick="{Callback increment}"/></ControlTemplate>
+            <Button Template="t" Text="outer" onClick="{Callback increment}"/>"#,
+            "Template",
+            "cannot be used inside a ControlTemplate",
+        ),
+        (
+            r#"<TextBlock Text="{TemplateBinding Text}"/>"#,
+            "Text",
+            "requires a Button template",
+        ),
+    ] {
+        let document = format!(
+            r#"<StackPanel xmlns="http://slate-ui.dev/schema">
+            {body}
+        </StackPanel>"#
+        );
+        let error = registry
+            .load_bound("invalid-template.sxml", &document, &model)
+            .err()
+            .unwrap();
+        assert_eq!(error.construct, construct);
+        assert_eq!(error.source_name, "invalid-template.sxml");
+        assert!(error.line > 1 && error.column > 1);
+        assert!(error.reason.contains(reason), "{}", error);
+    }
 }
 
 #[test]

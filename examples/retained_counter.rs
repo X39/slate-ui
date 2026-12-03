@@ -517,6 +517,7 @@ mod bound_tests {
         for (w, h, words) in [
             (480., 155., vec!["0", "Increment counter"]),
             (120., 320., vec!["Counter", "v", "0"]),
+            (180., 320., vec!["Counter", "value", "0"]),
             (480., 120., vec!["0"]),
         ] {
             let frame = arrange_frame(&mut *root, w, h, 1.);

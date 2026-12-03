@@ -5,5 +5,12 @@
         <TextBlock Text="value"></TextBlock>
     </app:Caption>
     <TextBlock Text="{Binding value}"/>
-    <Button Name="increment" Text="Increment counter" onClick="{Callback increment}"/>
+    <ControlTemplate Key="CounterButton">
+        <Border Background="#263B50" PressedBorderBrush="#FFFFFF" BorderInset="4" HorizontalPadding="16" MinHeight="44">
+            <StackPanel>
+                <TextBlock Text="{TemplateBinding Text}" Foreground="#FFFFFF"/>
+            </StackPanel>
+        </Border>
+    </ControlTemplate>
+    <Button Name="increment" Text="Increment counter" onClick="{Callback increment}" Template="CounterButton"/>
 </app:CounterView>

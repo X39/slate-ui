@@ -423,8 +423,9 @@ class RetainedCounterTest(unittest.TestCase):
             self.click_at(160,280)
             self.eventually(lambda: self.bound_frame("2",320,480))
             error=self.finish_bound()
-            column=bad.splitlines()[7].index("onClick")+1
-            self.assertEqual(error,f"{path}:8:{column}: onClick: unknown command 'incremnt' for Button.onClick. Check the command name against the view model.")
+            line,column=next((i,line.index("onClick")+1) for i,line in
+                             enumerate(bad.splitlines(),1) if "onClick" in line)
+            self.assertEqual(error,f"{path}:{line}:{column}: onClick: unknown command 'incremnt' for Button.onClick. Check the command name against the view model.")
 
     def test_bound_initial_diagnostic(self):
         source=(ROOT/"examples/retained_counter/bound_counter.sxml").read_text(encoding="utf-8")
