@@ -1,16 +1,16 @@
 ---
 phase: 7
 slug: compiled-and-runtime-sxml
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 ---
 
 # Phase 7 — Validation Strategy
 
 | Requirement | Automated evidence |
 |---|---|
-| SXML-04 | Real Cargo-generated counter in the graphics-free integration suite. A direct parse-counter test checks compiled construction skips XML parsing. Edit, rebuild, and restore the same source without cleaning. |
-| SXML-05 | Runtime parser regressions, generated/runtime frame parity, and a malformed runtime replacement of a mounted counter with source diagnostics and recovery. |
+| SXML-04 | Passed. The Cargo-generated counter mounted in the graphics-free integration suite. The parse-counter test observed no XML parse for compiled construction. Editing and restoring the input updated the generated Rust without cleaning. |
+| SXML-05 | Passed. Runtime parser regressions and generated/runtime frame parity passed. Malformed runtime replacement identified the error location and left the old view responsive. |
 
 Use the production host through ordinary Rust tests and the recording renderer. The graphics-enabled suite builds and checks native integration without running the interactive Windows suite.

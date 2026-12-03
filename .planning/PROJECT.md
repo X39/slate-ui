@@ -18,11 +18,11 @@ The sample's `TextBlock`, `Button`, `{Binding my_property}` and `{Callback on_bu
 
 ### Active in v0.2
 
-- [ ] Compile SXML into Rust construction code and preserve equivalent behavior when loading the same markup at runtime.
 - [ ] Replace the visual structure of a supported control through an SXML template while preserving its behavior.
 
 ### Validated in v0.2
 
+- [x] Cargo generates Rust from the retained counter's SXML. The compiled and runtime counters produce equal headless frames and behavior, and malformed runtime replacement preserves the mounted view. See [Phase 7 verification](phases/07-compiled-and-runtime-sxml/07-VERIFICATION.md).
 - [x] Rust authors can derive lookup for opted-in SXML properties and commands, including with a renamed Cargo dependency. The real retained counter uses the derive, and the handwritten counter works with derive disabled. See [Phase 6 verification](phases/06-view-model-derive/06-VERIFICATION.md).
 - [x] A Rust consumer can mount and drive the real retained SXML counter with graphics disabled, inspect recorded frames, and verify recovery from a rejected replacement. See [Phase 5 verification](phases/05-headless-ui-test-framework/05-VERIFICATION.md).
 
@@ -91,4 +91,4 @@ The [requirements](milestones/v0.1-REQUIREMENTS.md) define the evidence for each
 
 At each phase boundary, move verified capabilities into the baseline, link the evidence, and update any decision that changed. At milestone review, use experience implementing and consuming the example to choose the next controls and MVVM features.
 
-*Updated 2026-12-03 after Phase 6.*
+*Updated 2026-12-03 after Phase 7.*

@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v0.2
 milestone_name: Headless testing, code generation, and SXML styling
-current_phase: 7
-current_phase_name: Compiled and Runtime SXML
+current_phase: 8
+current_phase_name: SXML Control Templates
 status: planning
-stopped_at: Phase 06 complete, ready to plan Phase 7
-last_updated: "2026-12-02T23:34:49.533Z"
+stopped_at: Phase 07 complete, ready to plan Phase 8
+last_updated: "2026-12-03T00:02:34.597Z"
 last_activity: 2026-12-03
-last_activity_desc: Phase 06 complete, transitioned to Phase 7
-state_head: 301a37faa62aba240dc1ad466e621bf829941cdf
+last_activity_desc: Phase 07 complete, transitioned to Phase 8
+state_head: 3a292f762c23656c7aef6682d362f27bbf0735d4
 progress:
   total_phases: 4
-  completed_phases: 2
-  total_plans: 4
-  completed_plans: 4
-  percent: 50
+  completed_phases: 3
+  total_plans: 5
+  completed_plans: 5
+  percent: 75
 ---
 
 # Project State
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-03)
 
 ## Current Position
 
-Phase: 7 — Compiled and Runtime SXML
+Phase: 8 — SXML Control Templates
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-03 — Phase 06 complete, transitioned to Phase 7
+Last activity: 2026-12-03 — Phase 07 complete, transitioned to Phase 8
 
 
 ## Performance Metrics
@@ -74,6 +74,8 @@ Decisions are logged in PROJECT.md Key Decisions table. Current roadmap implicat
 - [Phase 05] Headless tests advance up to one pending frame at a time and use recorded logical bounds for named pointer input.
 - [Phase 06] The optional derive exposes only marked fields and preserves exact SXML names in one property and command namespace.
 - [Phase 06] Owned command and property handles let both handwritten and derived models use the same retained SXML binding path.
+- [Phase 07] Cargo emits located Rust instructions from the counter's SXML. Compiled and runtime documents share registered factories and binding construction.
+- [Phase 07] The retained counter uses generated Rust by default and loads runtime files through its explicit initial and replacement arguments.
 
 ### Pending Todos
 
@@ -91,10 +93,10 @@ No current blockers. Advisory debt from v0.1 is recorded in the [archived audit]
 
 ## Session Continuity
 
-Last session: 2026-12-03T00:34:32+01:00
-Stopped at: Phase 06 complete, ready to plan Phase 7
+Last session: 2026-12-03T01:02:34+01:00
+Stopped at: Phase 07 complete, ready to plan Phase 8
 Resume file: None
 
 ## Operator Next Steps
 
-- Discuss Phase 7 with `$gsd-discuss-phase 7`.
+- Discuss Phase 8 with `$gsd-discuss-phase 8`.

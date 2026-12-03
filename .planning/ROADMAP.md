@@ -10,7 +10,7 @@ Establish the headless counter as a repeatable baseline, then generate the model
 
 - [x] **Phase 5: Headless UI Test Framework** - Drive and inspect a retained view through ordinary Rust tests. (completed 2026-12-02)
 - [x] **Phase 6: View-Model Derive** - Generate member lookup for the counter's observable property and command. (completed 2026-12-03)
-- [ ] **Phase 7: Compiled and Runtime SXML** - Compile SXML into Rust while keeping runtime loading available for the same document.
+- [x] **Phase 7: Compiled and Runtime SXML** - Compile SXML into Rust while keeping runtime loading available for the same document. (completed 2026-12-03)
 - [ ] **Phase 8: SXML Control Templates** - Style the counter's button in SXML and verify equivalent behavior in both paths.
 
 ## Phase Details
@@ -61,7 +61,9 @@ Establish the headless counter as a repeatable baseline, then generate the model
 2. Editing the input SXML and rebuilding changes the generated view, including on an incremental build.
 3. The same source can be loaded explicitly at runtime. Invalid markup identifies the source location and preserves the previously mounted view when attempted as a replacement.
 
-**Plans**: TBD
+**Plans**
+
+- [x] [07-01-PLAN.md](phases/07-compiled-and-runtime-sxml/07-01-PLAN.md) — Generate the retained counter, preserve explicit runtime loading, and verify both paths.
 
 ### Phase 8: SXML Control Templates
 
@@ -84,5 +86,5 @@ Establish the headless counter as a repeatable baseline, then generate the model
 |-------|----------------|--------|-----------|
 | 5. Headless UI Test Framework | 1/1 | Complete    | 2026-12-02 |
 | 6. View-Model Derive | 3/3 | Complete    | 2026-12-03 |
-| 7. Compiled and Runtime SXML | 0/TBD | Not started | — |
+| 7. Compiled and Runtime SXML | 1/1 | Complete    | 2026-12-03 |
 | 8. SXML Control Templates | 0/TBD | Not started | — |

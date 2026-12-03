@@ -15,8 +15,8 @@
 ### Code generation
 
 - [x] **MVVM-05**: A derive generates the existing `ViewModel` member lookup for opted-in properties and commands. Invalid declarations produce actionable compiler diagnostics, and handwritten implementations remain supported.
-- [ ] **SXML-04**: A Cargo build can turn SXML into Rust construction code. Editing the SXML regenerates the module, and the compiled view mounts without reading or parsing XML at runtime.
-- [ ] **SXML-05**: The same SXML can be loaded explicitly at runtime as a virtual UI, with source-located errors for invalid markup.
+- [x] **SXML-04**: A Cargo build can turn SXML into Rust construction code. Editing the SXML regenerates the module, and the compiled view mounts without reading or parsing XML at runtime.
+- [x] **SXML-05**: The same SXML can be loaded explicitly at runtime as a virtual UI, with source-located errors for invalid markup.
 - [ ] **SXML-06**: The same styled counter produces equivalent rendered output, model updates, and command behavior through both paths.
 
 ### SXML styling
@@ -37,8 +37,8 @@
 | TEST-02 | Phase 5 | Complete |
 | TEST-03 | Phase 5 | Complete |
 | MVVM-05 | Phase 6 | Complete |
-| SXML-04 | Phase 7 | Pending |
-| SXML-05 | Phase 7 | Pending |
+| SXML-04 | Phase 7 | Complete |
+| SXML-05 | Phase 7 | Complete |
 | SXML-06 | Phase 8 | Pending |
 | STYLE-01 | Phase 8 | Pending |
 | STYLE-02 | Phase 8 | Pending |
